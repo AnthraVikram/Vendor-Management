@@ -39,12 +39,12 @@ description: "Task list for VM-005 UI/UX Overhaul"
 ## Phase 4: User Story 2 — Work a project from its Kanban board (P1) — shared rules and components only
 
 - [ ] T010 [P] [US2] Build the shared board components in `web/src/ui/`: collapsible milestone section showing name, status, target date, overdue days, responsible vendors, progress and task count; three status columns; task card with no date and no overdue flag; action menu offering the other two statuses, operable by keyboard and touch (FR-033 to FR-037); component tests only
-- [ ] T011 [US2] Restyle the project page shell and existing tabs with a summary header; tabs keep their place on reload and in deep links (FR-013; US2 scenario 8); the board tab itself is built in VM-002's pull request (SET-17) in `web/src/pages/project-detail.tsx`
+- [ ] T011 [US2] Restyle the project page shell and existing tabs with a summary header; tabs keep their place on reload and in deep links (FR-013; US2 scenario 8; new behaviour: the project page has no URL-based tab state today); the board tab itself is built in VM-002's pull request (SET-17) in `web/src/pages/project-detail.tsx`
 
 ## Phase 5: User Story 3 — Read pages quickly (P1)
 
 - [ ] T012 [P] [US3] Restyle tables (readable headers, right-aligned amounts and counts, phone layout keeping labels) in shared table styles (FR-014) in `web/src/styles.css`
-- [ ] T013 [US3] Restyle the pages that exist at delivery to the rules: vendors, projects, project shell, dashboard (existing content), staff, sign-in, invitation acceptance, recovery, profile, import, documents, client finance (FR-004, FR-010, FR-015, FR-039 wording) under `web/src/pages/`; dates as day, short month and year, 24-hour times in IST (FR-022)
+- [ ] T013 [US3] Restyle the pages that exist at delivery to the rules: vendors, projects, project shell, dashboard (existing content), staff, sign-in, invitation acceptance, recovery, profile, import, documents, client finance (FR-004, FR-010, FR-015; FR-039 wording is applied by VM-002 when it builds the board and replaces the timeline page) under `web/src/pages/`; dates as day, short month and year, 24-hour times in IST (FR-022)
 - [ ] T014 [P] [US3] Compare each screenshot page at its width and record deviations as DEV entries in `specs/baseline/decisions.md` for owner approval at G3 (FR-005, SC-001)
 
 ## Phase 6: User Story 4 — Complete actions with confidence (P1)
@@ -74,7 +74,7 @@ description: "Task list for VM-005 UI/UX Overhaul"
 
 - **Cross-module**: after VM-001 (screens to restyle, profile data); before VM-002, VM-004 and VM-006, which build their new screens with these components and rules (SET-17). No API change.
 - Phase 2 blocks every story; T010 and T021 must land before VM-002 starts its board.
-- **Built in other modules' pull requests to these rules (SET-17)**: FR-013 and FR-033 to FR-037 (board) in VM-002 tasks T013 and T014; FR-029 (positive "no overdue milestones" message) in VM-004 task T019; FR-038 (milestone deep links) in VM-004 tasks T011 and T019 and VM-002 task T013; FR-003 labels on the new finance screens in VM-006 task T015.
+- **Built in other modules' pull requests to these rules (SET-17)**: FR-013 and FR-033 to FR-037 (board) in VM-002 tasks T013 and T014; FR-039 (Milestone and Task wording) in VM-002 tasks T013 and T019; FR-029 (positive "no overdue milestones" message) in VM-004 task T019; FR-038 (milestone deep links) in VM-004 tasks T011 and T019 and VM-002 task T013; FR-003 labels on the new finance screens in VM-006 task T015.
 - DEC-04 and DEC-05 are needed at visual review G3, not to start.
 
 ## Implementation strategy

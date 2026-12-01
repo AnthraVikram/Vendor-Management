@@ -13,9 +13,12 @@ Additive changes to `api/prisma/schema.prisma`. Every new table has `id`, `creat
 | `picture_storage_key`, `picture_media_type` | new, nullable | FR-032 |
 | `must_change_password` | new, default false | set only by the emergency reset; cleared only by a successful password change (FR-072) |
 | `contact_review_required` | new, default false | set at migration for shared or unusable contacts (SET-14 item 5) |
+| `phone` | unchanged column; the phone number as entered | set together with `phone_normalized` and `phone_verified_at` only when a phone is verified; existing values kept and copied by the migration |
 | `role`, `password_hash`, `revoked_at` | unchanged | existing values kept (SET-14 items 1, 2, 6) |
 
 Rule: an account is **awaiting verification** while it has no verified contact. Application rule, enforced on the server: an account activated through an invitation always has the verified contact it was invited with, and no change may remove the last verified contact (FR-026, FR-030).
+
+Rule: a new or changed email or phone, whether entered by the staff member or by an Administrator correction, is held only in its OtpChallenge `destination` until verified. The StaffUser contact columns change only on successful verification, so no change replaces an existing contact before verification (FR-028 to FR-030, DEC-24(b)), and an account in transition keeps signing in with its stored email until a new contact is verified (AUD-15.2).
 
 ## StaffInvitation (new)
 
@@ -36,7 +39,7 @@ Ended on sign-out, revocation, any password reset (FR-016, FR-021) and own passw
 | Field | Change |
 |---|---|
 | `staff_user_id` | new nullable target (DEC-20) |
-| `action` | new values: `INVITED`, `INVITATION_REPLACED`, `ACTIVATED`, `ROLE_CHANGED`, `REVOKED`, `PASSWORD_RESET`, `EMERGENCY_PASSWORD_RESET`, `EMERGENCY_CONTACT_CORRECTION`, `CONTACT_ADDED`, `CONTACT_VERIFIED`, `CONTACT_CORRECTED`, `PROFILE_EDITED`; existing `RESTORED` reused |
+| `action` | new values: `INVITED`, `INVITATION_REPLACED`, `ACTIVATED`, `ROLE_CHANGED`, `REVOKED`, `PASSWORD_RESET`, `EMERGENCY_PASSWORD_RESET`, `EMERGENCY_CONTACT_CORRECTION`, `CONTACT_ADDED`, `CONTACT_VERIFIED`, `CONTACT_CORRECTED`, `PROFILE_EDITED`, `INVITATION_REVOKED`; existing `RESTORED` reused |
 | `created_by`, `updated_by` | both become nullable |
 | `system_actor` | new nullable enum with one value, `ICON_EMERGENCY_RECOVERY` |
 

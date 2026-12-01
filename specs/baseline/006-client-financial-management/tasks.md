@@ -23,8 +23,8 @@ description: "Task list for VM-006 Client Financial Management"
 ## Phase 2: Foundational (blocks user stories 3, 4 and 6)
 
 - [ ] T002 Write the additive Prisma migration for DocumentAmountConfirmation in `api/prisma/schema.prisma` and `api/prisma/migrations/`: "`client_approval_id` or `client_purchase_order_id` (exactly one)", `financial_attachment_id`, `document_type` (QUOTATION or PURCHASE_ORDER), `confirmed_amount` `DECIMAL(15,2)` INR, audit columns; append-only (FR-049)
-- [ ] T003 Write tests first, then the restricted-role script `api/scripts/restricted-role.sql` (or `.ts`): read and insert on application tables; update or delete only on the allowlist in [research.md](research.md) R-02 (`staff_users`, `sessions`, `staff_invitations`, `otp_challenges`, `vendors`, the five vendor child tables for delete, `projects`, `vendor_project_links`, `project_sections`, `section_assignments`, `work_schedules`, `costing_sheet_files`, `documents`, `vendor_import_previews`, `milestones`, `milestone_vendors`, `tasks`); default-deny for everything else including financial tables, attachment records, the confirmation table, `history_entries` and the legacy `timeline_items`; safe to run again; migrations keep separate credentials (FR-047)
-- [ ] T004 [P] Write `api/tests/api/restricted-role.test.ts`: under the restricted account, update and delete refused on each protected table; every workflow still passes; the role's rights equal the allowlist exactly
+- [ ] T003 Write tests first, then the restricted-role script `api/scripts/restricted-role.sql`, applied after migrations with `prisma db execute --file` using the migration credentials (no new dependency): read and insert on application tables; update or delete only on the allowlist in [research.md](research.md) R-02 (`staff_users`, `sessions`, `staff_invitations`, `otp_challenges`, `vendors`, the five vendor child tables for delete, `projects`, `vendor_project_links`, `project_sections`, `section_assignments`, `work_schedules`, `costing_sheet_files`, `documents`, `vendor_import_previews`, `milestones`, `milestone_vendors`, `tasks`); default-deny for everything else including financial tables, attachment records, the confirmation table, `history_entries` and the legacy `timeline_items`; safe to run again; migrations keep separate credentials (FR-047)
+- [ ] T004 [P] Write `api/tests/api/restricted-role.test.ts`: under the restricted account, update and delete refused on each protected table; every workflow still passes; the role's rights equal the allowlist exactly; removing a vendor's project link succeeds under the restricted account (depends on VM-002 T021)
 
 ---
 
@@ -65,7 +65,7 @@ description: "Task list for VM-006 Client Financial Management"
 ## Phase 9: Polish & cross-cutting
 
 - [ ] T019 Replace only assertions superseded by FR-031 and FR-049, naming each in the pull request (SC-005) (`api/tests/api/client-finance-*.test.ts`)
-- [ ] T020 Document applying the restricted-role script per environment after migrations (VM-PILOT-FR-006) in `README.md` and the operations guide draft
+- [ ] T020 Document applying the restricted-role script per environment after migrations (VM-PILOT-FR-006) in `README.md` and the operations guide draft, using `prisma db execute --file api/scripts/restricted-role.sql` with the migration credentials
 - [ ] T021 Run lint, typecheck, `npm test` and the quickstart; `graphify update .`; `converge`
 
 ## Dependencies & execution order

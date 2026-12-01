@@ -32,7 +32,7 @@ description: "Task list for VM-002 Timelines & Delays"
 
 ## Phase 3: US-01 Create and organise project milestones (P1)
 
-- [ ] T007 [P] [US1] Write `api/tests/api/milestones.test.ts` first: create, edit, archive, restore; name required; optional description and target date; empty milestone Not Started and 0%; archived milestone and archived project refuse changes; signed-out requests refused; every change in history (FR-001 to FR-003, FR-008 to FR-010, FR-062)
+- [ ] T007 [P] [US1] Write `api/tests/api/milestones.test.ts` first: create, edit, archive, restore; name required; optional description and target date; empty milestone Not Started and 0%; archived milestone and archived project refuse changes; signed-out requests refused; every change in history; an active project means not archived, whatever its status, as defined in the VM-004 specification (FR-001 to FR-003, FR-008 to FR-010, FR-062)
 - [ ] T008 [US1] Implement `POST /projects/:projectId/milestones`, `PATCH /milestones/:id`, `POST /milestones/:id/archive` and `/restore` in `api/src/modules/milestones/routes.ts`
 
 ## Phase 4: US-02 Create and manage tasks (P1)
@@ -43,13 +43,13 @@ description: "Task list for VM-002 Timelines & Delays"
 ## Phase 5: US-03 Manage progress through Kanban (P1)
 
 - [ ] T011 [P] [US3] Write `api/tests/api/task-status.test.ts` first: every move creates a permanent TaskStatusChange with old and new status, actor and time; corrections are new entries; concurrent moves handled with row locks (FR-016, FR-017, FR-022)
-- [ ] T012 [US3] Implement `POST /tasks/:id/status`, `GET /tasks/:id/history` and `GET /projects/:projectId/board` (milestones with status, progress, overdue, vendors and tasks; standalone tasks; project progress)
+- [ ] T012 [US3] Implement `POST /tasks/:id/status`, `GET /tasks/:id/history`, `GET /milestones/:id/history` (status changes with the automatic marker, the triggering task and the actor, FR-028) and `GET /projects/:projectId/board` (milestones with status, progress, overdue, vendors and tasks; standalone tasks; project progress)
 - [ ] T013 [US3] Build `web/src/pages/project-board.tsx` as the project's first tab using the VM-005 board components: milestone sections, Standalone Tasks section, drag and drop plus action menu, collapse with counts, completed milestones may start collapsed, failed move returns the card with a message; a link to a milestone opens the board at that milestone, expanded (FR-018 to FR-024; VM-005-FR-013, FR-033 to FR-038; SET-17)
 - [ ] T014 [P] [US3] Playwright journeys in `web/e2e/`: move a task by keyboard and by touch, failed move, the Done message naming the task with project progress, "All tasks done" without status change, board at 375 pixels (VM-005-FR-028, FR-034, FR-037)
 
 ## Phase 6: US-04 Calculate milestone progress automatically (P1)
 
-- [ ] T015 [P] [US4] Write `api/tests/api/milestone-progress.test.ts` first: all Done → Completed; reopen → In Progress or Not Started; add a task to a Completed milestone → reopens; archive every task → Not Started, 0%, change recorded; no control sets a percentage (FR-025 to FR-031, SET-19)
+- [ ] T015 [P] [US4] Write `api/tests/api/milestone-progress.test.ts` first: all Done → Completed; reopen → In Progress or Not Started; add a task to a Completed milestone → reopens; archive every task → Not Started, 0%, change recorded; no control sets a percentage; the milestone history route returns each automatic change (FR-025 to FR-031, SET-19)
 - [ ] T016 [US4] Show milestone status and progress read-only on the board and list views (FR-029, FR-031) in `web/src/pages/project-board.tsx`
 
 ## Phase 7: US-05 View overall project progress (P1)
@@ -62,16 +62,16 @@ description: "Task list for VM-002 Timelines & Delays"
 
 ## Phase 9: US-07 View milestones in a list/timeline view (P2)
 
-- [ ] T019 [P] [US7] Build the list/timeline view replacing `web/src/pages/project-timeline.tsx`: milestones with target date, status, progress and responsible vendors; dated by target date, undated after (FR-032); tests in `web/tests/`
+- [ ] T019 [P] [US7] Build the list/timeline view replacing `web/src/pages/project-timeline.tsx`: milestones with target date, status, progress and responsible vendors; dated by target date, undated after (FR-032); apply VM-005-FR-039 wording (Milestone, Task; 'Target date' only for milestones) on the board and this view; tests in `web/tests/`
 
 ## Phase 10: US-08 Assign vendors to milestones (P2)
 
 - [ ] T020 [P] [US8] Write tests first, then implement `PUT /milestones/:id/responsibility`: Firm team, none, or one or more vendors with a current project link; archived vendors shown with a marker; history recorded (FR-004 to FR-006, VM-004-FR-030)
-- [ ] T021 [US8] Implement the link-removal clearing function (end only that vendor's MilestoneVendor rows on the project, keep others, record actor and time; works on archived projects) for VM-004's link removal to call (FR-007, FR-061) in `api/src/modules/milestones/responsibility.ts`
+- [ ] T021 [US8] Write tests first, then implement the link-removal clearing in `api/src/modules/milestones/responsibility.ts` (end only that vendor's MilestoneVendor rows on the project, keep others, record actor and time; works on archived projects). Call it from the existing link removal in `api/src/modules/links/routes.ts`, replacing the legacy timeline-item clearing there, so link removal no longer changes `timeline_items` or writes `timeline_responsible_changes` (FR-007, FR-061; spec §16.1 item 8). The response field `cleared_timeline_item_ids` becomes `cleared_milestone_ids`; update `api/tests/api/links.test.ts` and `api/tests/api/assignments.test.ts`, naming the superseded assertions in the pull request
 
 ## Phase 11: US-09 Schedule vendor work at milestone level (P2)
 
-- [ ] T022 [P] [US9] Update `api/tests/api/schedules.test.ts` first: `milestoneId` required for new and edited schedules; vendor linked; team size positive whole number; end after start; overlaps across projects flagged and saved; touching times not overlaps; history kept (FR-039 to FR-045)
+- [ ] T022 [P] [US9] Update `api/tests/api/schedules.test.ts` first: `milestoneId` required for new and edited schedules; vendor linked (active vendor and active project: not archived); team size positive whole number; end after start; overlaps across projects flagged and saved; touching times not overlaps; history kept (FR-039 to FR-045)
 - [ ] T023 [US9] Change `api/src/modules/schedules/routes.ts` to milestone-level schedules; legacy unmatched schedules stay readable with a null milestone (VM-002 §16.1 item 6)
 
 ## Phase 12: US-10 Record vendor milestone pricing (P3)
@@ -99,7 +99,7 @@ description: "Task list for VM-002 Timelines & Delays"
 
 ## Phase 16: Polish & cross-cutting
 
-- [ ] T031 Replace superseded tests (item deadlines, task overdue, missing update, manual status) and name each in the pull request (VM-004 SC-005); keep all other timeline, schedule, pricing, delay and issue tests green (`api/tests/api/timeline-items.test.ts`, `api/tests/api/flags.test.ts`, `api/tests/api/progress.test.ts`)
+- [ ] T031 Replace superseded tests (item deadlines, task overdue, manual status) and name each in the pull request (VM-004 SC-005); the Missing update list, its `MISSING_UPDATE` flag and their tests are removed by VM-004 (T014, T021); keep all other timeline, schedule, pricing, delay and issue tests green (`api/tests/api/timeline-items.test.ts`, `api/tests/api/flags.test.ts`, `api/tests/api/progress.test.ts`)
 - [ ] T032 Measure the board with 50 milestones and 500 tasks (technical recommendation, research R-05) in `api/tests/api/performance.test.ts`
 - [ ] T033 Run lint, typecheck, `npm test`, Playwright and the quickstart; `graphify update .`; `converge`
 - [ ] T034 Update `api/prisma/seed.ts` to create sample milestones, tasks (including a standalone task, an overdue milestone and a milestone with several vendors), milestone schedules and task-status history instead of legacy timeline items, safe to run again; update `api/tests/api/seed.test.ts` (VM-PILOT-FR-002)
@@ -107,7 +107,7 @@ description: "Task list for VM-002 Timelines & Delays"
 ## Dependencies & execution order
 
 - Phase 2 blocks every story. US-03 needs T005; US-04 and US-05 need T003. Phase 15 runs after the schema and rules (Phases 2 to 14) and before the pull request.
-- **Cross-module**: needs VM-001 (projects, vendors, staff, shared history) and the VM-005 components (T010, T021 there). Provides milestones, tasks, progress, overdue, responsibility and the link-removal function (T021) to VM-004. Uses VM-004's existing project links for eligibility.
+- **Cross-module**: needs VM-001 (projects, vendors, staff, shared history) and the VM-005 components (T010, T021 there). Provides milestones, tasks, progress, overdue, responsibility to VM-004; owns the link-removal change (T021). Uses VM-004's existing project links for eligibility.
 
 ## Parallel example
 

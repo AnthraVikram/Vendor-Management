@@ -129,6 +129,7 @@ Profile-picture cropping, filters and editing tools are not required for the pil
 | Reset another person's password | Yes | No | No |
 | Correct another person's email or mobile number (active only after their OTP verification; Section 15.1, DEC-24(b)) | Yes | No | No |
 | Change own role | No | No | No |
+| Change another person's name (SET-24) | No | No | No |
 
 A signed-out, expired-session or revoked user must be denied access to protected application data and actions.
 
@@ -227,6 +228,9 @@ Acceptance scenarios:
 9. An Office Team member or Accountant who directly calls a staff-management endpoint is refused by the server.
 10. No operation may leave the system with zero active Administrators, including concurrent operations.
 11. Self-registration is not available.
+12. Given an Administrator, when they try to create a staff account directly with a password, then it is refused; only an invitation creates an account (SET-21).
+13. An Administrator can revoke a pending invitation; its code no longer works and the invitation shows as Revoked (SET-22).
+14. An Administrator cannot change another staff member's name; staff change their own name through their profile (SET-24).
 
 ### US-06 — Maintain one searchable vendor directory (Priority P1)
 
@@ -288,7 +292,7 @@ Acceptance scenarios:
 
 ### 6.1 Invitations and activation
 
-- **VM-001-FR-001 — Administrator-issued invitations:** An Administrator MUST be able to invite a staff member using either an email address or mobile number. One contact method is sufficient. The invitee MUST be assigned exactly one of the three approved roles. Self-registration MUST NOT be available.
+- **VM-001-FR-001 — Administrator-issued invitations:** An Administrator MUST be able to invite a staff member using either an email address or mobile number. One contact method is sufficient. The invitee MUST be assigned exactly one of the three approved roles. Self-registration MUST NOT be available. Invitation is the only way to create a new staff account: an Administrator MUST NOT create an account directly or set a new staff member's password (SET-21). Existing accounts are migrated under Section 15.1.
 - **VM-001-FR-002 — Invitation delivery:** The system MUST automatically deliver the invitation OTP using the method selected by the Administrator: email for an email invitation and SMS for a mobile invitation.
 - **VM-001-FR-003 — Invitation validity:** An invitation MUST remain valid for 7 days from issuance.
 - **VM-001-FR-004 — OTP validity and use:** An invitation OTP MUST expire after 5 minutes, MUST be single-use and MUST be invalidated after successful verification or replacement by a newer OTP.
@@ -328,7 +332,7 @@ Acceptance scenarios:
 - **VM-001-FR-031 — Unique staff contacts:** A contact method MUST NOT be verified or assigned to more than one staff identity. Email and phone values MUST be normalized consistently for uniqueness and authentication checks.
 - **VM-001-FR-032 — Profile picture upload:** A staff member MUST be able to upload a profile picture from their device. The system MUST validate the uploaded file type and size and store it safely. If no picture is available, the interface MUST show the standard default person/avatar character. Cropping and image editing are not required for the pilot.
 - **VM-001-FR-033 — Stable staff identity:** Updating a staff member's name or contact details MUST NOT create a new staff identity, change their role, alter existing records or change historical attribution.
-- **VM-001-FR-034 — Profile access:** Staff MUST be able to edit only their own profile. Staff-management permissions remain Administrator-only. Exception: an Administrator may correct another staff member's email or add or change their mobile number, during and after migration (Section 15.1, AUD-15.4 and DEC-24(b)); the new contact becomes active only after that staff member verifies it by OTP.
+- **VM-001-FR-034 — Profile access:** Staff MUST be able to edit only their own profile. An Administrator MUST NOT change another staff member's name (SET-24). Staff-management permissions remain Administrator-only. Exception: an Administrator may correct another staff member's email or add or change their mobile number, during and after migration (Section 15.1, AUD-15.4 and DEC-24(b)); the new contact becomes active only after that staff member verifies it by OTP.
 
 ### 6.4 Staff accounts and permissions
 
@@ -338,7 +342,7 @@ Acceptance scenarios:
 - **VM-001-FR-038 — Restoration:** Restoring a staff account MUST NOT restore previously revoked sessions. The staff member MUST sign in again.
 - **VM-001-FR-039 — Server-side authorization:** The server MUST check authentication and role for every protected request. Every active role may view and change vendors and projects. Only Administrators may manage staff accounts and invitations.
 - **VM-001-FR-040 — Last Administrator protection:** Any change that would leave the system with no active Administrator MUST be refused, including concurrent changes.
-- **VM-001-FR-041 — Audit staff changes:** Invitation issuance, invitation replacement, activation, role changes, revocation, restoration, password resets and relevant profile/contact changes MUST be recorded in the shared history/audit framework without recording secrets or OTP values.
+- **VM-001-FR-041 — Audit staff changes:** Invitation issuance, invitation replacement, invitation revocation, activation, role changes, account revocation, restoration, password resets and relevant profile/contact changes MUST be recorded in the shared history/audit framework without recording secrets or OTP values.
 
 ### 6.5 Vendor directory
 

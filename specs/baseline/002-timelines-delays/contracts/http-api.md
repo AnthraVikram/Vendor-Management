@@ -14,3 +14,4 @@ JSON over `/api`; every route needs an active session; all three roles may use t
 | `GET/POST /projects/:projectId/schedules`, `PATCH /schedules/:id`, price routes | Schedules and pricing | Changed: `milestoneId` required for new and edited schedules |
 | `GET /projects/:projectId/timeline` | Legacy timeline | Becomes read-only, for preserved legacy records |
 | `POST /projects/:projectId/timeline-items`, `PATCH /timeline-items/:id`, progress routes | Legacy writes | Removed after migration; refused with a message pointing to the board |
+| `DELETE /links/:id` | Link removal | Changed: also ends the vendor's milestone responsibility; no longer changes legacy timeline items (FR-007) |
