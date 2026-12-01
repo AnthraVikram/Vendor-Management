@@ -36,7 +36,7 @@ None. Existing import, document and advance code is kept.
 
 ## Phase 5: User Story 3 — Enter and review client advances (P1)
 
-- [ ] T006 [P] [US3] Verify FR-017 to FR-020 against `api/tests/api/client-advances.test.ts`: list in date order with net amount from VM-006; a reviewer's advance identical through both routes; Office Team refused on the older advance-only route; the client-advances page reached from a dashboard tile lists exactly the advances that tile counts (US3 scenario 3); refusals return VM-006's reason (SC-004)
+- [ ] T006 [P] [US3] Verify FR-017 to FR-020 against `api/tests/api/client-advances.test.ts`: list in date order with net amount from VM-006; a reviewer's advance identical through both routes; the client-advances page reached from a dashboard tile lists exactly the advances that tile counts (US3 scenario 3); refusals return VM-006's reason (SC-004); the older route's role limit and shared rules are verified in VM-006 T007
 
 ## Phase 6: User Story 4 — Keep records for as long as the firm must (P2)
 

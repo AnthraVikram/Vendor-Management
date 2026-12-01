@@ -19,7 +19,7 @@ These cover PRD FR-17 and section 10. They are owned here because they span ever
 
 ## Sequence
 
-> **Historical stage descriptions (2026-11-30).** The "Work" descriptions of stages 2 to 6 were written for the 2026-11-24 drafts, before VM-001 to VM-006 were rewritten and approved. Where they conflict with the approved specifications they are superseded. For example, stage 3 now also includes invitations, one-time codes, verified contacts, the staff transition and emergency recovery (VM-001), and stage 5 includes the milestone and task model and the legacy timeline migration (VM-002), not only verification. The stages, their order and their gates are unchanged and carry no dates.
+> **Historical stage descriptions (2026-11-30).** The "Work" descriptions of stages 2 to 6 were written for the 2026-11-24 drafts, before VM-001 to VM-006 were rewritten and approved. Where they conflict with the approved specifications they are superseded. For example, stage 3 now also includes invitations, one-time codes, verified contacts, the staff transition and emergency recovery (VM-001), and stage 5 includes the milestone and task model and the legacy timeline migration (VM-002), not only verification. The stages and their gates are unchanged; the order within stage 5 is set by SET-23 and carry no dates.
 
 | Stage | Work | Depends on | Exit gate |
 |---|---|---|---|
@@ -27,7 +27,7 @@ These cover PRD FR-17 and section 10. They are owned here because they span ever
 | 2. Verification first | Map every pilot acceptance scenario to a test; record gaps | G1 | Gap list agreed |
 | 3. Module 001 | Throttle, timing, sessions, headers, completion date | 2 | **G2**: tests green, permissions checked route by route |
 | 4. Module 005 | Tokens, components, top navigation, then page by page | 3, DEC-19 | **G3**: owner visual review |
-| 5. Modules 004, 002, 003 | Verification and gap tasks. May run in parallel | 4 | Module tests green |
+| 5. Modules 002, 004, 003 | VM-002, then VM-004 immediately after, with no pilot deployment between them; VM-003 may run in parallel once VM-001 is merged (SET-23) | 4 (VM-003: 3) | Module tests green |
 | 6. Module 006 | Verification, restricted database access, route parity | 003, 004 | **G4**: financial figures reconciled by hand |
 | 7. Integration | Cross-module journeys, full regression, accessibility | 5, 6 | All suites green |
 | 8. Security and data checks | Permissions, documents, headers, restricted access, restore | 7 | No open critical defect |
@@ -39,9 +39,9 @@ These cover PRD FR-17 and section 10. They are owned here because they span ever
 | 14. Handover | Guides, operations notes, ownership | 13 | Owner accepts |
 | 15. Deferred modules | 008, then 007; 009 when approved; 010 | Decisions, PRD amendments, specs completed | Own gates |
 
-**Critical path**: baseline approval → 001 → 005 → 006 → pilot environment → pilot → production.
+**Critical path**: baseline approval → 001 → 005 → 002 → 004 → 006 → pilot environment → pilot → production.
 
-**Parallel work**: 004, 002 and 003 after 005; pilot environment preparation and sample data after DEC-15; business decisions for 007 to 010 at any time.
+**Parallel work**: 003 alongside 005, 002 and 004 once 001 is merged (SET-23); 002 and 004 are sequential; pilot environment preparation and sample data after DEC-15; business decisions for 007 to 010 at any time.
 
 ## Database and API changes in the pilot
 

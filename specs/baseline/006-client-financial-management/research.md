@@ -28,6 +28,8 @@
 - **Rationale**: a database-level guarantee without triggers; the code already performs no update or delete on these tables.
 - **Alternatives considered**: database triggers (more moving parts; harder to test).
 
+- **Script and legacy table (approved 2026-12-01)**: the script is `api/scripts/restricted-role.sql`, applied after migrations with `prisma db execute --file` using the migration credentials. `timeline_items` stays default-deny because VM-002 T021 removes the only update to it (link removal).
+
 ## R-03 Superseded approval list (FR-031)
 
 - **Decision**: computed on read. Submitted orders whose approval is superseded leave "Awaiting verification" and appear under the plain heading "Needs closing: approval superseded" with the existing label.

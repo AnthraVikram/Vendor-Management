@@ -23,6 +23,7 @@ Technical decisions for the approved specification. No product question is decid
   Refusals stay generic (FR-010). Unknown identifiers run a bcrypt comparison against a fixed hash so response time does not reveal them (FR-015).
 - **Rationale**: one application process in the pilot; a shared store is not needed yet.
 - **Shortcut**: counters reset on restart; move them to the database if the pilot runs more than one process.
+- **Timing check (technical default, approved 2026-12-01)**: the threshold for FR-015 is a difference of less than 50 ms between median response times. Method, chosen to avoid flaky results in CI: (1) the deterministic check is a unit test that the fixed hash for unknown identifiers is created once at start-up with the same bcrypt cost as `hashPassword`; (2) an API test on the guarded test database sends 3 warm-up requests, then 20 sign-in attempts with an unknown identifier and 20 with a known identifier and a wrong password, interleaved, and asserts the two medians differ by less than 50 ms. Medians, interleaving and warm-up keep single slow requests from failing the test; the test is never retried to hide a failure.
 
 ## R-04 Security headers
 
