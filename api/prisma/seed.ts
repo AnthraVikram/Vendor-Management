@@ -442,7 +442,12 @@ export async function seed(prisma: PrismaClient): Promise<void> {
 }
 
 // Command-line entry (`prisma db seed` runs `tsx prisma/seed.ts`). Importing this file runs nothing.
+// It runs only when started by `npm run seed`, which checks the target and passes the URL it checked.
 if (require.main === module) {
+  if (!process.env.DATABASE_URL || process.env.SEED_CHECKED_DATABASE_URL !== process.env.DATABASE_URL) {
+    console.error('Refusing to seed: run it with npm run seed, which checks the target database first.');
+    process.exit(1);
+  }
   const client = new PrismaClient();
   seed(client)
     .then(async () => {

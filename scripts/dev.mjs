@@ -1,6 +1,19 @@
 import { spawn, execSync } from 'node:child_process';
 import net from 'node:net';
+import { checkMigrateTarget } from './db-target.mjs';
 process.loadEnvFile('.env');
+
+// Migrations run only against the local development database; anything else stops here, before Docker or Prisma.
+let target;
+try {
+  target = checkMigrateTarget(process.env.DATABASE_URL);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+console.log(
+  `Development database: ${target.host}:${target.port}, database ${target.database}`,
+);
 
 function waitForPort(port, host = '127.0.0.1') {
   return new Promise((resolve, reject) => {
@@ -27,7 +40,7 @@ function waitForPort(port, host = '127.0.0.1') {
 execSync('docker compose up -d', { stdio: 'inherit' });
 await waitForPort(5432);
 execSync('npm run prisma:deploy -w api', { stdio: 'inherit' });
-execSync('npm run prisma:seed -w api', { stdio: 'inherit' });
+// Sample data is never loaded on start (constitution, Principle II); use `npm run seed`.
 
 // One command string: with shell: true, Node joins separate args without quoting them.
 const child = spawn(
