@@ -2,7 +2,7 @@
 
 This folder holds the fresh, coordinated specification baseline for the Vendor Management System (VM System).
 
-**Status**: approved baseline. `docs/prd.md` version 1.1 is the approved, governing Product Requirements Document (decisions log SET-15, 2026-11-30). VM-001 to VM-006 are approved pilot specifications. VM-007 to VM-010 are deferred and not implementation-ready. Approval of a specification does not by itself authorise implementation: each module still needs its plan and tasks, and the delivery gates in the constitution.
+**Status**: approved baseline. `docs/prd.md` version 1.1 is the approved, governing Product Requirements Document (decisions log SET-15, 2026-11-30). VM-001 to VM-006 are the approved pilot modules: their specifications, plans and task lists are approved (plans and task lists under SET-25, 2026-12-01), and they are to be implemented in the order VM-001 → VM-005 → VM-002 → VM-004 → VM-003 → VM-006 (SET-23). Each implementation pull request must still pass the delivery gates in the constitution, and open decisions in [decisions.md](decisions.md) are settled before the tasks that depend on them. VM-007 to VM-010 are deferred: they have no approved plan or task list and are not approved for implementation.
 
 **Governing sources, in order of authority**: `docs/prd.md`, `.specify/memory/constitution.md`, the ten specifications in this folder, and [decisions.md](decisions.md). Existing code and tests (evidence of current behaviour), `specs/001` to `specs/006` (historical reference only) and `docs/images/` (visual reference only) are traceability evidence and never override the governing sources.
 
@@ -19,16 +19,16 @@ This folder holds the fresh, coordinated specification baseline for the Vendor M
 
 | Module | Phase | Specification | Plan and tasks |
 |---|---|---|---|
-| [001 Core Authentication & Directory](001-core-authentication-directory/spec.md) | Pilot | Approved | Planned 2026-11-30; tasks generated 2026-12-01, awaiting approval |
-| [002 Timelines & Delays](002-timelines-delays/spec.md) | Pilot | Approved | Planned 2026-11-30; tasks generated 2026-12-01, awaiting approval |
-| [003 Import, Documents & Advances](003-import-documents-advances/spec.md) | Pilot | Approved | Planned 2026-11-30; tasks generated 2026-12-01, awaiting approval |
-| [004 Dashboard & Vendor/Project Visibility](004-dashboard-vendor-project-visibility/spec.md) | Pilot | Approved | Planned 2026-11-30; tasks generated 2026-12-01, awaiting approval |
-| [005 UI/UX Overhaul](005-ui-ux-overhaul/spec.md) | Pilot | Approved | Planned 2026-11-30; tasks generated 2026-12-01, awaiting approval |
-| [006 Client Financial Management](006-client-financial-management/spec.md) | Pilot | Approved | Planned 2026-11-30; tasks generated 2026-12-01, awaiting approval |
-| [007 Vendor Financial Management](007-vendor-financial-management/spec.md) | Deferred | Draft with owner decisions | Not implementation-ready; do not plan |
-| [008 BOQ Management & Comparison](008-boq-management-comparison/spec.md) | Deferred | Approved, not implementation-ready | Not implementation-ready; do not plan |
-| [009 GST & Financial Compliance](009-gst-financial-compliance/spec.md) | Deferred | Draft with owner decisions | Not implementation-ready; do not plan |
-| [010 Unified Dashboard & Cross-Project Analytics](010-unified-dashboard-analytics/spec.md) | Deferred | Draft with owner decisions | Not implementation-ready; do not plan |
+| [001 Core Authentication & Directory](001-core-authentication-directory/spec.md) | Pilot | Approved | Approved (SET-25, 2026-12-01) |
+| [002 Timelines & Delays](002-timelines-delays/spec.md) | Pilot | Approved | Approved (SET-25, 2026-12-01) |
+| [003 Import, Documents & Advances](003-import-documents-advances/spec.md) | Pilot | Approved | Approved (SET-25, 2026-12-01) |
+| [004 Dashboard & Vendor/Project Visibility](004-dashboard-vendor-project-visibility/spec.md) | Pilot | Approved | Approved (SET-25, 2026-12-01) |
+| [005 UI/UX Overhaul](005-ui-ux-overhaul/spec.md) | Pilot | Approved | Approved (SET-25, 2026-12-01) |
+| [006 Client Financial Management](006-client-financial-management/spec.md) | Pilot | Approved | Approved (SET-25, 2026-12-01) |
+| [007 Vendor Financial Management](007-vendor-financial-management/spec.md) | Deferred | Draft with owner decisions | Not approved for implementation; do not plan |
+| [008 BOQ Management & Comparison](008-boq-management-comparison/spec.md) | Deferred | Approved, not implementation-ready | Not approved for implementation; do not plan |
+| [009 GST & Financial Compliance](009-gst-financial-compliance/spec.md) | Deferred | Draft with owner decisions | Not approved for implementation; do not plan |
+| [010 Unified Dashboard & Cross-Project Analytics](010-unified-dashboard-analytics/spec.md) | Deferred | Draft with owner decisions | Not approved for implementation; do not plan |
 
 ## Reading a requirement
 
