@@ -11,6 +11,7 @@ import { addDays, currentMonthInIndia, toDateColumn, todayInIndia } from '../src
 const SAMPLE_PDF = Buffer.from('%PDF-1.1\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
 
 async function staff(prisma: PrismaClient, email: string, name: string, role: StaffRole, password: string, actorId?: string) {
+  // Safe to run again: an existing account is returned unchanged (VM-PILOT-FR-002).
   const existing = await prisma.staffUser.findUnique({ where: { email } });
   if (existing) return existing;
   const id = randomUUID();
@@ -21,6 +22,8 @@ async function staff(prisma: PrismaClient, email: string, name: string, role: St
       id,
       name,
       email,
+      // VM-001 T045: new sample staff have a verified email, so they pass the verification gate.
+      emailVerifiedAt: new Date(),
       role,
       passwordHash,
       createdById: owner,

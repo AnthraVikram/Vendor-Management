@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../db';
+import { literalText } from '../../lib/search-text';
 import { stampCreate, stampUpdate } from '../../lib/audit';
 import { diffFields, recordHistory } from '../../lib/history';
 import { HttpError } from '../../lib/http';
@@ -139,6 +140,21 @@ export function isInProgress(project: { archived: boolean; status: string }, pro
   return !project.archived && project.status !== 'COMPLETED' && progress.total > 0 && progress.done > 0 && progress.done < progress.total;
 }
 
+// VM-001-FR-055 (verification.md note U7): no completion date is stored. A Completed project's date is the latest
+// change of status into Completed; otherwise, when it has a creation entry and no status change since, the day it was
+// created (it was created as Completed); otherwise it shows Completed without a date.
+async function completionEvent(projectId: string): Promise<{ createdAt: Date } | null> {
+  const completed = await prisma.historyEntry.findFirst({
+    where: { projectId, action: 'EDITED', changes: { path: ['status', 'to'], equals: 'COMPLETED' } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { createdAt: true },
+  });
+  if (completed) return completed;
+  const edits = await prisma.historyEntry.findMany({ where: { projectId, action: 'EDITED' }, select: { changes: true } });
+  if (edits.some((entry) => typeof entry.changes === 'object' && entry.changes !== null && 'status' in entry.changes)) return null;
+  return prisma.historyEntry.findFirst({ where: { projectId, action: 'CREATED' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { createdAt: true } });
+}
+
 export const projectRouter = Router();
 
 projectRouter.get(
@@ -155,9 +171,9 @@ projectRouter.get(
         ...(q
           ? {
               OR: [
-                { name: { contains: q, mode: 'insensitive' as const } },
-                { clientName: { contains: q, mode: 'insensitive' as const } },
-                { siteLocation: { contains: q, mode: 'insensitive' as const } },
+                { name: { contains: literalText(q), mode: 'insensitive' as const } },
+                { clientName: { contains: literalText(q), mode: 'insensitive' as const } },
+                { siteLocation: { contains: literalText(q), mode: 'insensitive' as const } },
               ],
             }
           : {}),
@@ -274,14 +290,7 @@ projectRouter.get(
         include: { vendor: { select: { id: true, name: true, archived: true } }, removedBy: { select: { id: true, name: true } } },
         orderBy: [{ removedAt: 'desc' }, { id: 'desc' }],
       }),
-      // FR-014a: no completion date is stored; it is when the status was last set to Completed, from history.
-      project.status === 'COMPLETED'
-        ? prisma.historyEntry.findFirst({
-            where: { projectId: project.id, action: 'EDITED', changes: { path: ['status', 'to'], equals: 'COMPLETED' } },
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            select: { createdAt: true },
-          })
-        : null,
+      project.status === 'COMPLETED' ? completionEvent(project.id) : null,
       sectionsPayload(prisma, project.id),
       currentSectionsOf({ projectId: project.id }),
     ]);

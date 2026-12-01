@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 // Feature 004 US7-1 to US7-4: the account block lives in a top-right profile menu on every page.
@@ -123,10 +123,12 @@ describe('profile menu (US7)', () => {
 });
 
 describe('profile icon (US5-1, US5-2, FR-030, FR-031)', () => {
-  it('shows the initials, named and described by name and role', async () => {
+  // Superseded by VM-001-FR-032 (T027): the icon shows the picture, or the default avatar instead of initials.
+  it('shows the default avatar, named and described by name and role', async () => {
     await renderShell('OFFICE_TEAM');
     const button = await screen.findByRole('button', { name: 'Asha Admin, Office Team' });
-    expect(button).toHaveTextContent(/^AA$/);
+    expect(within(button).getByTestId('avatar-default')).toBeInTheDocument();
+    expect(button).not.toHaveTextContent('AA');
     expect(button).toHaveAccessibleDescription('Asha Admin, Office Team');
     expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('Asha Admin, Office Team');
   });
@@ -162,7 +164,7 @@ describe('switching user (US5-3, US5-4, FR-032)', () => {
     expect(logoutCalls(fetchMock)).toHaveLength(1);
     expect(logoutCalls(fetchMock)[0][1]).toMatchObject({ method: 'POST' });
     expect(screen.getByText('Signed out Asha Admin. Sign in as another staff member.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Email')).toHaveValue('');
+    expect(screen.getByLabelText('Email or mobile number')).toHaveValue('');
   });
 
   it('asks about unsaved changes first, including a half-typed password change', async () => {
@@ -185,11 +187,12 @@ describe('switching user (US5-3, US5-4, FR-032)', () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Switch user' }));
     await screen.findByRole('heading', { name: 'Sign in' });
 
-    await userEvent.type(screen.getByLabelText('Email'), 'anil@example.com');
+    await userEvent.type(screen.getByLabelText('Email or mobile number'), 'anil@example.com');
     await userEvent.type(screen.getByLabelText('Password'), 'password1');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('button', { name: 'Anil Accountant, Accountant' })).toHaveTextContent('AA');
+    // VM-001-FR-032: the default avatar, not initials.
+    expect(within(await screen.findByRole('button', { name: 'Anil Accountant, Accountant' })).getByTestId('avatar-default')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Anil Only Vendor' })).toBeInTheDocument();
     expect(screen.queryByText('Asha Only Vendor')).toBeNull();
     expect(screen.queryByText(/Signed out Asha Admin/)).toBeNull();
@@ -206,5 +209,18 @@ describe('switching user (US5-3, US5-4, FR-032)', () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Switch user' }));
     await screen.findByRole('heading', { name: 'Sign in' });
     await waitFor(() => expect(setItem).not.toHaveBeenCalled());
+  });
+});
+
+// VM-001 T027 (FR-032): the profile control shows the staff member's picture when there is one, and links to Profile.
+describe('profile picture in the menu (VM-001)', () => {
+  it('shows the picture instead of the default avatar, and offers the Profile page', async () => {
+    const { ProfileMenu } = await import('../src/ui/profile-menu');
+    render(<ProfileMenu me={{ id: 'u1', name: 'Asha Admin', email: 'asha@example.com', role: 'ADMINISTRATOR', picture_url: '/api/auth/picture/u1' }} onSignedOut={vi.fn()} />);
+    const button = screen.getByRole('button', { name: 'Asha Admin, Administrator' });
+    expect(within(button).getByTestId('avatar-picture')).toHaveAttribute('src', '/api/auth/picture/u1');
+    expect(within(button).queryByTestId('avatar-default')).toBeNull();
+    await userEvent.click(button);
+    expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '#/profile');
   });
 });

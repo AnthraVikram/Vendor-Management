@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../db';
+import { literalText } from '../../lib/search-text';
 import { asyncRoute } from '../async-route';
 
 // Feature 005 FR-037: the header search. Up to 5 vendors (name, phone) and 5 projects (name, client name), archived
@@ -17,7 +18,7 @@ searchRouter.get(
   '/search',
   asyncRoute(async (req, res) => {
     const { q } = searchSchema.parse(req.query);
-    const has = { contains: q, mode: 'insensitive' } as const;
+    const has = { contains: literalText(q), mode: 'insensitive' } as const;
     const vendorSelect = { id: true, name: true, phone: true, archived: true };
     const projectSelect = { id: true, name: true, clientName: true, archived: true };
 

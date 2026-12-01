@@ -1,9 +1,30 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import type { StaffRole } from '@prisma/client';
-import { loadConfig } from '../config';
+import { isLoopbackOrigin, loadConfig } from '../config';
 import { prisma } from '../db';
 import { HttpError } from '../lib/http';
+import { hasVerifiedContact } from '../lib/staff-status';
+
+// VM-001 gates (research R-07). An account that must change its password after an emergency reset (FR-072), or that
+// has no verified contact yet (existing staff, SET-14 item 2), reaches only the routes that resolve that, plus
+// sign-out and the current-user route. This also holds sessions opened before the upgrade.
+export type SessionMode = 'ACTIVE' | 'VERIFICATION_REQUIRED' | 'PASSWORD_CHANGE_REQUIRED';
+
+export function sessionMode(user: { mustChangePassword: boolean; emailVerifiedAt: Date | null; phoneVerifiedAt: Date | null }): SessionMode {
+  if (user.mustChangePassword) return 'PASSWORD_CHANGE_REQUIRED';
+  return hasVerifiedContact(user) ? 'ACTIVE' : 'VERIFICATION_REQUIRED';
+}
+
+const ALWAYS_OPEN = ['/api/auth/me', '/api/auth/logout'];
+const OPEN_BY_MODE: Record<Exclude<SessionMode, 'ACTIVE'>, string[]> = {
+  VERIFICATION_REQUIRED: ['/api/auth/contacts', '/api/auth/contacts/verify', '/api/auth/contacts/resend'],
+  PASSWORD_CHANGE_REQUIRED: ['/api/auth/password'],
+};
+const GATE_MESSAGES: Record<Exclude<SessionMode, 'ACTIVE'>, string> = {
+  VERIFICATION_REQUIRED: 'Verify your email address or mobile number to continue. A verified contact keeps your account secure and lets you recover it.',
+  PASSWORD_CHANGE_REQUIRED: 'Change your temporary password to continue.',
+};
 
 export const SESSION_COOKIE = 'sid';
 const MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
@@ -29,8 +50,7 @@ export function sessionCookie(token: string, clear = false): string {
   const config = loadConfig();
   const parts = [`${SESSION_COOKIE}=${clear ? '' : token}`, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
   parts.push(clear ? 'Max-Age=0' : `Max-Age=${MAX_AGE_SECONDS}`);
-  const local = /localhost|127\.0\.0\.1/.test(config.WEB_ORIGIN);
-  if (!local) parts.push('Secure');
+  if (!isLoopbackOrigin(config.WEB_ORIGIN)) parts.push('Secure');
   return parts.join('; ');
 }
 
@@ -57,13 +77,18 @@ export async function sessionMiddleware(req: Request, _res: Response, next: Next
     if (!session || session.revokedAt || session.expiresAt.getTime() <= Date.now() || session.staffUser.revokedAt) {
       throw new HttpError(401, 'Sign in required.');
     }
+    const mode = sessionMode(session.staffUser);
     req.staff = {
       id: session.staffUser.id,
       name: session.staffUser.name,
       email: session.staffUser.email,
       role: session.staffUser.role,
+      mode,
     };
     req.sessionId = session.id;
+    if (mode !== 'ACTIVE' && !ALWAYS_OPEN.includes(req.path) && !OPEN_BY_MODE[mode].includes(req.path)) {
+      throw new HttpError(403, GATE_MESSAGES[mode], { code: mode });
+    }
     next();
   } catch (error) {
     next(error);
@@ -86,7 +111,7 @@ export function requireRole(...roles: StaffRole[]) {
 
 declare module 'express-serve-static-core' {
   interface Request {
-    staff?: { id: string; name: string; email: string; role: StaffRole };
+    staff?: { id: string; name: string; email: string | null; role: StaffRole; mode: SessionMode };
     sessionId?: string;
   }
 }

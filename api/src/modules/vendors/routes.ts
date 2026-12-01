@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../db';
+import { literalText } from '../../lib/search-text';
 import { stampCreate, stampUpdate } from '../../lib/audit';
 import { diffFields, recordHistory } from '../../lib/history';
 import { HttpError } from '../../lib/http';
@@ -308,12 +309,12 @@ vendorRouter.get(
         ...(q
           ? {
               OR: [
-                { name: { contains: q, mode: 'insensitive' } },
-                { phone: { contains: q, mode: 'insensitive' } },
-                { alternatePhone: { contains: q, mode: 'insensitive' } },
-                { contactPerson: { contains: q, mode: 'insensitive' } },
-                { services: { some: { label: { contains: q, mode: 'insensitive' } } } },
-                { materials: { some: { label: { contains: q, mode: 'insensitive' } } } },
+                { name: { contains: literalText(q), mode: 'insensitive' } },
+                { phone: { contains: literalText(q), mode: 'insensitive' } },
+                { alternatePhone: { contains: literalText(q), mode: 'insensitive' } },
+                { contactPerson: { contains: literalText(q), mode: 'insensitive' } },
+                { services: { some: { label: { contains: literalText(q), mode: 'insensitive' } } } },
+                { materials: { some: { label: { contains: literalText(q), mode: 'insensitive' } } } },
               ],
             }
           : {}),

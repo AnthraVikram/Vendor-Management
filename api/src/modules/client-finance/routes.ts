@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { fromDateColumn, todayInIndia, toDateColumn } from '../../lib/india-date';
+import { historyAuthor } from '../../lib/history';
 import { HttpError } from '../../lib/http';
 import { parsePositiveAmount } from '../../lib/money';
 import { prisma } from '../../db';
@@ -318,7 +319,7 @@ clientFinanceRouter.get(
           state: (details.record_status as string | undefined) ?? fallback,
           details,
           created_at: entry.createdAt.toISOString(),
-          created_by: entry.createdBy,
+          created_by: historyAuthor(entry),
         };
       }),
     });

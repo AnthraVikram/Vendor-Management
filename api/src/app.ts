@@ -2,8 +2,10 @@ import express from 'express';
 import cors from 'cors';
 import { loadConfig } from './config';
 import { errorMiddleware } from './middleware/error';
+import { securityHeaders } from './middleware/security-headers';
 import { requireRole, sessionMiddleware } from './middleware/session';
 import { publicAuthRouter, authRouter } from './modules/auth/routes';
+import { devCodesEnabled, devRouter } from './modules/dev/routes';
 import { staffRouter } from './modules/staff/routes';
 import { categoryRouter, vendorRouter } from './modules/vendors/routes';
 import { projectRouter } from './modules/projects/routes';
@@ -24,12 +26,16 @@ import { attachmentRouter } from './modules/client-finance/attachments';
 export function createApp() {
   const config = loadConfig();
   const app = express();
+  // First, so refusals, errors and unknown routes carry the headers too (FR-069).
+  app.use(securityHeaders);
   app.use(cors({ origin: config.WEB_ORIGIN, credentials: true }));
   app.use(express.json());
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
   app.use('/api/auth', publicAuthRouter);
+  // VM-001 T049: development only; never mounted when codes are really sent (production or hosted, note P1).
+  if (devCodesEnabled(config)) app.use('/api/dev', devRouter);
   app.use(sessionMiddleware);
   app.use('/api/auth', authRouter);
   app.use('/api/staff', requireRole('ADMINISTRATOR'), staffRouter);

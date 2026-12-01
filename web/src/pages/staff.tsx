@@ -1,60 +1,101 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { ApiError, api } from '../api/client';
+import { formatDate } from '../time';
+import { HistoryPanel } from './history-panel';
+import { Avatar } from '../ui/avatar';
+import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Skeleton } from '../ui/skeleton';
 
-interface Staff {
+// VM-001 US-05: Administrator-only staff management. New staff join by invitation only (SET-21); names are changed
+// only by their owners (SET-24); contacts are corrected by code to the new contact (DEC-24(b)).
+
+type Mark = 'AWAITING_VERIFICATION' | 'REQUIRES_CONTACT_CORRECTION' | 'PASSWORD_CHANGE_REQUIRED';
+
+interface Account {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  email_verified: boolean;
+  phone: string | null;
+  phone_verified: boolean;
   role: string;
   revoked: boolean;
+  status: 'ACTIVE' | 'REVOKED';
+  marks: Mark[];
+  has_picture: boolean;
 }
 
-const ROLE_LABELS: Record<string, string> = {
-  ADMINISTRATOR: 'Administrator',
-  OFFICE_TEAM: 'Office Team',
-  ACCOUNTANT: 'Accountant',
+interface Invitation {
+  id: string;
+  contact_kind: 'EMAIL' | 'MOBILE';
+  contact_value: string;
+  role: string;
+  status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REPLACED' | 'REVOKED';
+  expires_at: string;
+  invited_by: { id: string; name: string } | null;
+}
+
+interface StaffList {
+  accounts: Account[];
+  invitations: Invitation[];
+  needs_attention: string[];
+}
+
+const ROLE_LABELS: Record<string, string> = { ADMINISTRATOR: 'Administrator', OFFICE_TEAM: 'Office Team', ACCOUNTANT: 'Accountant' };
+
+// VM-005-FR-003: exactly the statuses and marks VM-001 defines, each with its own text.
+const INVITATION_LABELS: Record<Invitation['status'], string> = {
+  PENDING: 'Pending invitation',
+  ACCEPTED: 'Accepted',
+  EXPIRED: 'Expired invitation',
+  REPLACED: 'Replaced',
+  REVOKED: 'Revoked',
+};
+const MARK_LABELS: Record<Mark, string> = {
+  AWAITING_VERIFICATION: 'Awaiting verification',
+  REQUIRES_CONTACT_CORRECTION: 'Requires contact correction',
+  PASSWORD_CHANGE_REQUIRED: 'Password change required',
 };
 
-function initials(name: string): string {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join('');
+type Update = (id: string, body: Record<string, unknown>, failure: string, success: string) => Promise<boolean>;
+type Post = (path: string, body: Record<string, unknown> | null, failure: string, success: string) => Promise<boolean>;
+
+function messageOf(caught: unknown, fallback: string): string {
+  if (caught instanceof ApiError && caught.body.fields) return Object.values(caught.body.fields).join(' ');
+  return caught instanceof Error ? caught.message : fallback;
 }
 
-type Update = (id: string, body: Record<string, unknown>, failure: string, success: string) => Promise<boolean>;
-
 export function StaffPage({ currentUserId }: { currentUserId: string }) {
-  // null until the accounts arrive, so the page never shows "0 active" while loading (Feature 005 FR-039).
-  const [staff, setStaff] = useState<Staff[] | null>(null);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  // null until the list arrives, so the page never shows "0 active" while loading (Feature 005 FR-039).
+  const [list, setList] = useState<StaffList | null>(null);
+  const [kind, setKind] = useState<'EMAIL' | 'MOBILE'>('EMAIL');
+  const [contact, setContact] = useState('');
   const [role, setRole] = useState('OFFICE_TEAM');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [revoking, setRevoking] = useState<Invitation | null>(null);
 
   function load() {
-    api<Staff[]>('/api/staff').then(setStaff).catch((caught: unknown) => {
+    api<StaffList>('/api/staff').then(setList).catch((caught: unknown) => {
       setError(caught instanceof ApiError ? caught.message : 'Could not load staff');
     });
   }
 
   useEffect(load, []);
 
-  async function create(event: FormEvent) {
-    event.preventDefault();
+  const post: Post = async (path, body, failure, success) => {
     setError('');
     setNotice('');
     try {
-      await api('/api/staff', { method: 'POST', body: JSON.stringify({ name, email, role, password }) });
-      setNotice(`Account created for ${name}.`);
-      setName('');
-      setEmail('');
-      setPassword('');
+      await api(path, { method: 'POST', ...(body ? { body: JSON.stringify(body) } : {}) });
+      setNotice(success);
       load();
+      return true;
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not save the account');
+      setError(messageOf(caught, failure));
+      return false;
     }
-  }
+  };
 
   const update: Update = async (id, body, failure, success) => {
     setError('');
@@ -65,12 +106,19 @@ export function StaffPage({ currentUserId }: { currentUserId: string }) {
       load();
       return true;
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : failure);
+      setError(messageOf(caught, failure));
       return false;
     }
   };
 
-  const active = (staff ?? []).filter((person) => !person.revoked).length;
+  async function invite(event: FormEvent) {
+    event.preventDefault();
+    if (await post('/api/staff/invitations', { contact_kind: kind, contact, role }, 'Could not send the invitation', `Invitation sent to ${contact.trim()}.`)) setContact('');
+  }
+
+  const accounts = list?.accounts ?? [];
+  const active = accounts.filter((person) => !person.revoked).length;
+  const attention = accounts.filter((person) => list?.needs_attention.includes(person.id));
   return (
     <section className="grid staff-page">
       <header className="page-header">
@@ -81,10 +129,19 @@ export function StaffPage({ currentUserId }: { currentUserId: string }) {
         </div>
       </header>
 
-      <form className="card form-2col" onSubmit={create} aria-label="Create an account">
-        <h2 className="span-2">Create an account</h2>
-        <label>Name<input autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} /></label>
-        <label>Email<input inputMode="email" autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+      <form className="card form-2col" onSubmit={invite} aria-label="Invite a staff member">
+        <h2 className="span-2">Invite a staff member</h2>
+        <label>
+          Invite by
+          <select value={kind} onChange={(event) => setKind(event.target.value as 'EMAIL' | 'MOBILE')}>
+            <option value="EMAIL">Email address</option>
+            <option value="MOBILE">Mobile number</option>
+          </select>
+        </label>
+        <label>
+          {kind === 'EMAIL' ? 'Email address' : 'Mobile number'}
+          <input autoComplete="off" inputMode={kind === 'EMAIL' ? 'email' : 'tel'} value={contact} onChange={(event) => setContact(event.target.value)} />
+        </label>
         <label>
           Role
           <select value={role} onChange={(event) => setRole(event.target.value)}>
@@ -93,9 +150,9 @@ export function StaffPage({ currentUserId }: { currentUserId: string }) {
             <option value="ACCOUNTANT">Accountant</option>
           </select>
         </label>
-        <label>Password<input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+        <p className="meta span-2">A code is sent to the contact. The invitee sets their own name and password; the invitation lasts 7 days.</p>
         <div className="form-actions">
-          <button type="submit">Create account</button>
+          <button type="submit">Send invitation</button>
         </div>
       </form>
 
@@ -103,30 +160,104 @@ export function StaffPage({ currentUserId }: { currentUserId: string }) {
       <div aria-live="polite">{notice ? <p className="success-message" role="status">{notice}</p> : null}</div>
       {error ? <p className="error form-error" role="alert">{error}</p> : null}
 
-      {/* When the list itself was refused, an empty "0 accounts" section would read as if the firm had none. */}
-      {!staff && !error ? <Skeleton label="Loading staff" rows={3} /> : null}
-      {staff ? <div className="section">
-        <div className="section-heading">
-          <div>
-            <h2>Accounts</h2>
-            <span className="count-badge">{staff.length}</span>
+      {!list && !error ? <Skeleton label="Loading staff" rows={3} /> : null}
+
+      {list && attention.length > 0 ? (
+        <div className="section" aria-label="Needs attention">
+          <div className="section-heading">
+            <div>
+              <h2>Needs attention</h2>
+              <span className="count-badge">{attention.length}</span>
+            </div>
+            <p>Active accounts awaiting contact verification or needing a contact correction.</p>
           </div>
-          <p>{active} active · {staff.length - active} revoked</p>
+          <ul className="plain-list">
+            {attention.map((person) => (
+              <li key={person.id}>
+                {person.name}: {person.marks.filter((mark) => mark !== 'PASSWORD_CHANGE_REQUIRED').map((mark) => MARK_LABELS[mark]).join(', ')}
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="staff-list">
-          {staff.map((person) => (
-            <StaffRow key={person.id} person={person} own={person.id === currentUserId} update={update} />
-          ))}
+      ) : null}
+
+      {list ? (
+        <div className="section">
+          <div className="section-heading">
+            <div>
+              <h2>Invitations</h2>
+              <span className="count-badge">{list.invitations.length}</span>
+            </div>
+          </div>
+          {list.invitations.length === 0 ? <p className="muted">No invitations yet.</p> : null}
+          <ul className="plain-list">
+            {list.invitations.map((invitation) => (
+              <li key={invitation.id} className="invitation-row">
+                <strong>{invitation.contact_value}</strong> · {ROLE_LABELS[invitation.role] ?? invitation.role} ·{' '}
+                <span className={`status-badge invitation-${invitation.status.toLowerCase()}`}>{INVITATION_LABELS[invitation.status]}</span>
+                {invitation.status === 'PENDING' ? <span className="meta"> · expires {formatDate(invitation.expires_at)}</span> : null}
+                {invitation.status === 'PENDING' || invitation.status === 'EXPIRED' ? (
+                  <button
+                    type="button"
+                    className="secondary small"
+                    onClick={() => post(`/api/staff/invitations/${invitation.id}/replace`, null, 'Could not issue a fresh invitation', `Fresh invitation sent to ${invitation.contact_value}.`)}
+                  >
+                    Issue fresh invitation
+                  </button>
+                ) : null}
+                {invitation.status === 'PENDING' ? (
+                  <button type="button" className="danger small" onClick={() => setRevoking(invitation)}>
+                    Revoke invitation
+                  </button>
+                ) : null}
+                {/* T046: invitation history, for Administrators only (the server enforces it). */}
+                <HistoryPanel target="staff_invitation_id" id={invitation.id} label={`History of the invitation to ${invitation.contact_value}`} />
+              </li>
+            ))}
+          </ul>
         </div>
-      </div> : null}
+      ) : null}
+
+      {list ? (
+        <div className="section">
+          <div className="section-heading">
+            <div>
+              <h2>Accounts</h2>
+              <span className="count-badge">{accounts.length}</span>
+            </div>
+            <p>{active} active · {accounts.length - active} revoked</p>
+          </div>
+          <div className="staff-list">
+            {accounts.map((person) => (
+              <StaffRow key={person.id} person={person} own={person.id === currentUserId} update={update} post={post} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <ConfirmDialog
+        open={revoking !== null}
+        title="Revoke invitation?"
+        message={revoking ? `The invitation to ${revoking.contact_value} stops working and its code can no longer be used. It stays listed as Revoked. Nothing else changes.` : ''}
+        confirmLabel="Revoke invitation"
+        danger
+        onCancel={() => setRevoking(null)}
+        onConfirm={() => {
+          const target = revoking;
+          setRevoking(null);
+          if (target) post(`/api/staff/invitations/${target.id}/revoke`, null, 'Could not revoke the invitation', `Invitation to ${target.contact_value} revoked.`);
+        }}
+      />
     </section>
   );
 }
 
-function StaffRow({ person, own, update }: { person: Staff; own: boolean; update: Update }) {
+function StaffRow({ person, own, update, post }: { person: Account; own: boolean; update: Update; post: Post }) {
   const [role, setRole] = useState(person.role);
   const [newPassword, setNewPassword] = useState('');
   const [restorePassword, setRestorePassword] = useState('');
+  const [contactKind, setContactKind] = useState<'EMAIL' | 'MOBILE'>('EMAIL');
+  const [contactValue, setContactValue] = useState('');
   const roleLabel = ROLE_LABELS[person.role] ?? person.role;
 
   async function saveRole(event: FormEvent) {
@@ -145,17 +276,39 @@ function StaffRow({ person, own, update }: { person: Staff; own: boolean; update
     if (await update(person.id, body, 'Could not restore the account', `${person.name}'s account is restored.`)) setRestorePassword('');
   }
 
+  async function correctContact(event: FormEvent) {
+    event.preventDefault();
+    const label = contactKind === 'EMAIL' ? 'email address' : 'mobile number';
+    if (
+      await post(
+        `/api/staff/${person.id}/contacts`,
+        { kind: contactKind, value: contactValue },
+        'Could not correct the contact',
+        `Code sent to the new ${label}. It becomes active when ${person.name} enters it.`,
+      )
+    ) {
+      setContactValue('');
+    }
+  }
+
+  const contacts = [
+    person.email ? `${person.email}${person.email_verified ? '' : ' (not verified)'}` : null,
+    person.phone ? `${person.phone}${person.phone_verified ? '' : ' (not verified)'}` : null,
+  ].filter(Boolean);
   return (
     <article className={`card staff-card${person.revoked ? ' is-revoked' : ''}`}>
       <div className="staff-head">
-        <span className="avatar" aria-hidden="true">{initials(person.name)}</span>
+        <Avatar name={person.name} pictureUrl={person.has_picture ? `/api/auth/picture/${person.id}` : null} />
         <div className="staff-who">
           <h3>{person.name}{own ? <span className="you-tag"> (you)</span> : null}</h3>
-          <p className="meta">{person.email}</p>
+          <p className="meta">{contacts.join(' · ') || 'No contact'}</p>
         </div>
         <div className="staff-badges">
           <span className="role-badge">Role: {roleLabel}</span>
           <span className={`status-badge ${person.revoked ? 'status-revoked' : 'status-active'}`}>{person.revoked ? 'Revoked' : 'Active'}</span>
+          {person.marks.map((mark) => (
+            <span key={mark} className="status-badge status-mark">{MARK_LABELS[mark]}</span>
+          ))}
         </div>
       </div>
       <div className="staff-manage">
@@ -187,6 +340,22 @@ function StaffRow({ person, own, update }: { person: Staff; own: boolean; update
             <button type="submit" className="secondary">Set password</button>
           </form>
         ) : null}
+        {!own && !person.revoked ? (
+          <form className="inline-form" onSubmit={correctContact}>
+            <label>
+              Correct contact
+              <select aria-label={`Contact type for ${person.name}`} value={contactKind} onChange={(event) => setContactKind(event.target.value as 'EMAIL' | 'MOBILE')}>
+                <option value="EMAIL">Email address</option>
+                <option value="MOBILE">Mobile number</option>
+              </select>
+            </label>
+            <label>
+              New contact
+              <input aria-label={`New contact for ${person.name}`} value={contactValue} onChange={(event) => setContactValue(event.target.value)} />
+            </label>
+            <button type="submit" className="secondary">Send code</button>
+          </form>
+        ) : null}
         {person.revoked ? (
           <form className="inline-form" onSubmit={restore}>
             <label>
@@ -203,6 +372,7 @@ function StaffRow({ person, own, update }: { person: Staff; own: boolean; update
           </form>
         ) : null}
       </div>
+      <HistoryPanel target="staff_user_id" id={person.id} label={`History of ${person.name}`} />
       {!person.revoked ? (
         <div className="staff-actions">
           <button

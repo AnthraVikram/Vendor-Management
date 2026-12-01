@@ -19,7 +19,10 @@ import type {
 import { createApp } from '../src/app';
 import { loadConfig, resetConfigForTests } from '../src/config';
 import { prisma } from '../src/db';
+import { clearSentMessages, sentMessages } from '../src/lib/delivery';
 import { hashPassword } from '../src/lib/passwords';
+import { staffPhoneKey } from '../src/lib/phone';
+import { resetThrottlesForTests } from '../src/lib/throttle';
 import { addDays, todayInIndia } from '../src/lib/india-date';
 import { assertConnectedTestDatabase } from './test-db-guard';
 
@@ -28,6 +31,9 @@ export const app = createApp();
 export async function resetDatabase(client: PrismaClient = prisma): Promise<void> {
   // Independent of global setup: refuse unless this live connection is the marked test database.
   await assertConnectedTestDatabase(client, process.env.DATABASE_URL);
+  // VM-001: in-memory sign-in and code limits, and recorded code messages, start empty for every test.
+  resetThrottlesForTests();
+  clearSentMessages();
   await client.historyEntry.deleteMany();
   // Feature 006: RESTRICT foreign keys, so decisions and attachments go before the records they point to.
   await client.financialAttachmentRemoval.deleteMany();
@@ -72,10 +78,16 @@ export async function resetDatabase(client: PrismaClient = prisma): Promise<void
   await client.vendor.deleteMany();
   await client.project.deleteMany();
   await client.category.deleteMany();
+  // VM-001: codes and invitations reference staff with RESTRICT. A replaced invitation points at its replacement, so
+  // invitations nothing points at go first, until none are left.
+  await client.otpChallenge.deleteMany();
+  while ((await client.staffInvitation.deleteMany({ where: { replaces: { is: null } } })).count > 0);
   await client.session.deleteMany();
   await client.staffUser.deleteMany();
 }
 
+// VM-001 T018: staff are created with a verified email by default, so they pass the verification gate. `verified: false`
+// gives an account as it was before the transition (SET-14): stored email and phone, nothing verified.
 export async function createUser(input: {
   email: string;
   role?: StaffRole;
@@ -83,20 +95,37 @@ export async function createUser(input: {
   revoked?: boolean;
   actorId?: string;
   name?: string;
+  phone?: string;
+  verified?: boolean;
+  mustChangePassword?: boolean;
 }) {
   const id = randomUUID();
+  const verified = input.verified ?? true;
+  const phoneKey = input.phone ? staffPhoneKey(input.phone) : null;
   return prisma.staffUser.create({
     data: {
       id,
       name: input.name ?? input.email,
       email: input.email,
+      emailVerifiedAt: verified ? new Date() : null,
+      phone: input.phone ?? null,
+      phoneNormalized: phoneKey,
+      phoneVerifiedAt: verified && phoneKey ? new Date() : null,
       role: input.role ?? 'ADMINISTRATOR',
       passwordHash: await hashPassword(input.password ?? 'password1'),
       revokedAt: input.revoked ? new Date() : null,
+      mustChangePassword: input.mustChangePassword ?? false,
       createdById: input.actorId ?? id,
       updatedById: input.actorId ?? id,
     },
   });
+}
+
+// VM-001: the latest one-time code recorded by the test delivery transport for this address.
+export function lastCode(to: string): string {
+  const message = sentMessages().filter((sent) => sent.to === to).at(-1);
+  if (!message) throw new Error(`No code was sent to ${to}.`);
+  return message.code;
 }
 
 export async function signIn(email: string, password = 'password1') {

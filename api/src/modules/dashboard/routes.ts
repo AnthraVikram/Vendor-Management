@@ -5,6 +5,7 @@ import { recentDelaysAndIssues, sortDueSoon, sortMissingUpdate, sortOverdue } fr
 import { presentSummary } from '../../lib/dashboard-summary';
 import { deadlineGroup } from '../../lib/deadline-groups';
 import { currentMonthInIndia, fromDateColumn, toDateColumn, todayInIndia } from '../../lib/india-date';
+import { historyAuthor } from '../../lib/history';
 import { moneyString } from '../../lib/money';
 import { ADVANCE_VIEWERS } from '../../lib/permissions';
 import { verifiedAdvanceWhere } from '../../lib/finance-state';
@@ -266,7 +267,7 @@ dashboardRouter.get(
       recently_updated: recentlyUpdated.map((row) => ({ id: row.id, name: row.name, status: row.status, updated_at: row.updated_at.toISOString() })),
       recent_activity: entries.map((entry) => {
         const base = { id: entry.id, action: entry.action };
-        const stamp = { created_at: entry.createdAt.toISOString(), created_by: entry.createdBy };
+        const stamp = { created_at: entry.createdAt.toISOString(), created_by: historyAuthor(entry) };
         if (entry.vendor || entry.project) {
           const target = entry.vendor ? { kind: 'vendor', id: entry.vendor.id, name: entry.vendor.name } : { kind: 'project', id: entry.project!.id, name: entry.project!.name };
           return { ...base, target, changes: entry.changes, details: entry.details, ...stamp };

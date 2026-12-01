@@ -55,3 +55,7 @@ The completion date stays derived from history (FR-055).
 2. Normalise existing phones into `phone_normalized`, unverified.
 3. Set `contact_review_required` where an email is malformed or a normalised phone is shared by more than one account.
 4. Leave roles, passwords, sessions, revoked state and history unchanged.
+
+## Amendment (approved by the Product Owner, 2026-12-02; task T048)
+
+`HistoryEntry` gains a nullable `staff_invitation_id` target (foreign key to `staff_invitations`, RESTRICT), included in `history_entries_target_ck` so each entry still has exactly one target. Invitation issuance, replacement and revocation are recorded against the invitation, attributed to the acting Administrator. Migration `20261202120200_history_invitation_target`, additive only. Staff-account and invitation history are readable by Administrators only (T046).

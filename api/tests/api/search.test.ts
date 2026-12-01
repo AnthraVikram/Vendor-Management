@@ -101,3 +101,50 @@ describe('search results (US7-1, FR-037)', () => {
     expect((await search('zz')).body).toEqual({ vendors: [], projects: [] });
   });
 });
+
+// VM-001 T039 (US-08 7, FR-063): search text is taken literally; SQL wildcards and quotes match only themselves.
+describe('search special characters (VM-001 FR-063)', () => {
+  beforeEach(async () => {
+    await resetDatabase();
+  });
+
+  it('matches %, _, quotes and backslashes literally and safely', async () => {
+    const admin = await createUser({ email: 'admin@example.com' });
+    const { id: categoryId } = await createCategory(admin.id, 'Tiles');
+    for (const [index, name] of ['Rao 50% Tiles', 'Rao_Tiles', 'RaoXTiles', "O'Brien Fittings", 'Back\slash Works'].entries()) {
+      await createVendor(admin.id, { name, phone: `900000095${index}`, categoryId });
+    }
+    const { client } = await signIn('admin@example.com');
+    const names = async (q: string) => {
+      const response = await client.get('/api/search').query({ q });
+      expect(response.status).toBe(200);
+      return response.body.vendors.map((vendor: { name: string }) => vendor.name);
+    };
+    expect(await names('0%')).toEqual(['Rao 50% Tiles']);
+    expect(await names('o_T')).toEqual(['Rao_Tiles']);
+    expect(await names("O'B")).toEqual(["O'Brien Fittings"]);
+    expect(await names('k\s')).toEqual(['Back\slash Works']);
+    expect(await names("'; DROP TABLE vendors; --")).toEqual([]);
+    expect(await prisma.vendor.count()).toBe(5);
+  });
+});
+
+describe('directory search special characters (VM-001 FR-063)', () => {
+  beforeEach(async () => {
+    await resetDatabase();
+  });
+
+  it('matches % and _ literally in the vendor and project directories', async () => {
+    const admin = await createUser({ email: 'admin@example.com' });
+    const { id: categoryId } = await createCategory(admin.id, 'Tiles');
+    await createVendor(admin.id, { name: 'Rao 50% Tiles', phone: '9000000960', categoryId });
+    await createVendor(admin.id, { name: 'Plain Tiles', phone: '9000000961', categoryId });
+    await createProject(admin.id, 'Flat_A');
+    await createProject(admin.id, 'FlatXA');
+    const { client } = await signIn('admin@example.com');
+    const vendors = (await client.get('/api/vendors').query({ q: '0%' })).body.map((vendor: { name: string }) => vendor.name);
+    const projects = (await client.get('/api/projects').query({ q: 't_A' })).body.map((project: { name: string }) => project.name);
+    expect(vendors).toEqual(['Rao 50% Tiles']);
+    expect(projects).toEqual(['Flat_A']);
+  });
+});

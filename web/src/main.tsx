@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api/client';
 import { SignIn } from './pages/sign-in';
+import { AcceptInvitation } from './pages/accept-invitation';
+import { ForgotPassword } from './pages/forgot-password';
+import { ForcedPasswordChange, VerifyContactGate } from './pages/account-gates';
+import { ProfilePage } from './pages/profile';
 import { Vendors } from './pages/vendors';
 import { VendorDetail } from './pages/vendor-detail';
 import { Projects } from './pages/projects';
@@ -19,7 +23,8 @@ import { canLeave } from './ui/unsaved-guard';
 import './styles.css';
 
 function pathOf(): string {
-  return window.location.hash.replace(/^#/, '') || '/vendors';
+  const path = window.location.hash.replace(/^#/, '');
+  return path === '' || path === '/' ? '/vendors' : path;
 }
 
 // The main navigation; each link is marked current for the paths that belong to its section.
@@ -72,7 +77,18 @@ function App() {
   }, []);
 
   if (!ready) return <div className="shell"><Skeleton label="Loading" rows={3} /></div>;
+  const toSignIn = () => {
+    window.location.hash = '/vendors';
+    setPath(pathOf());
+  };
+  const signOutHere = () => {
+    api('/api/auth/logout', { method: 'POST' }).finally(() => setMe(null));
+  };
+  const reloadMe = () => api<Me>('/api/auth/me').then(setMe).catch(() => setMe(null));
   if (!me) {
+    // VM-001: invitation acceptance (US-01) and password recovery (US-03) are reached without signing in.
+    if (path === '/accept-invitation') return <AcceptInvitation onDone={toSignIn} />;
+    if (path === '/forgot-password') return <ForgotPassword onDone={toSignIn} />;
     return (
       <SignIn
         notice={switchedFrom ? `Signed out ${switchedFrom}. Sign in as another staff member.` : undefined}
@@ -83,6 +99,10 @@ function App() {
       />
     );
   }
+
+  // VM-001 gates (research R-07): the server refuses every other page until these are resolved.
+  if (me.mode === 'PASSWORD_CHANGE_REQUIRED') return <ForcedPasswordChange onChanged={reloadMe} onSignOut={signOutHere} />;
+  if (me.mode === 'VERIFICATION_REQUIRED') return <VerifyContactGate me={me} onResolved={setMe} onSignOut={signOutHere} />;
 
   // '/vendors/import' is the import page, not a vendor id.
   const vendorId = path.startsWith('/vendors/') && path !== '/vendors/import' ? path.slice('/vendors/'.length) : '';
@@ -142,6 +162,7 @@ function App() {
       {projectPath === '/projects' ? <Projects key={projectQuery} status={projectStatus} progress={projectProgress} add={addOpen} view={listView} openProject={(id) => { window.location.hash = `/projects/${id}`; }} /> : null}
       {projectPath === '/client-advances' ? <ClientAdvances scope={advanceScope} /> : null}
       {path === '/staff' ? <StaffPage currentUserId={me.id} /> : null}
+      {path === '/profile' ? <ProfilePage me={me} onChanged={setMe} /> : null}
       </main>
       </div>
     </div>

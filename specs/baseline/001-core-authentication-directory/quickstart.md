@@ -35,4 +35,12 @@ All tests run on the guarded test database only.
 | Project created as Completed, reopened and completed again | FR-055 | Completion date follows the current Completed period |
 | Directory with 1,000 vendors and 200 projects | FR-059, SC-010 | First page within 2 seconds |
 
+## Reading codes in local development
+
+With `OTP_DELIVERY_MODE=test` (the local default), codes are recorded, not sent. To complete an invitation, a recovery or a contact verification on your own machine, open `http://localhost:4000/api/dev/otp-codes` (or `/api/dev/otp-codes` through the web app). It lists the last 50 codes, newest first. It exists only in `test` mode, which the API refuses in production or when hosted (note P1), and answers only requests from the local machine. Codes are never written to logs.
+
+## Emergency recovery (operator only)
+
+`api/scripts/emergency-reset.ts` performs an emergency contact correction (`--action contact`) or password reset (`--action password`) for an Administrator account, outside normal sign-in, after the recovery custodian has approved it and the identity checks are recorded in the Emergency Account Recovery Register, which is kept outside the application (DEC-24(a), DEC-25, DEC-26). Each run is recorded in application history under ICON Emergency Recovery (DEC-27, SET-20). The steps, roles and secure delivery of the temporary password are in [docs/operations-guide-draft.md](../../../docs/operations-guide-draft.md). In tests it is exercised by `api/tests/api/emergency-reset.test.ts` only.
+
 Contracts: [contracts/http-api.md](contracts/http-api.md). Data: [data-model.md](data-model.md).

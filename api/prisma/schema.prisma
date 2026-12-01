@@ -134,6 +134,20 @@ enum HistoryAction {
   ATTACHMENT_REMOVED
   SUPERSEDED
   WARNING_CONFIRMED
+  // VM-001 staff events (FR-041; DEC-20). RESTORED and EDITED are reused where they fit.
+  INVITED
+  INVITATION_REPLACED
+  INVITATION_REVOKED
+  ACTIVATED
+  ROLE_CHANGED
+  REVOKED
+  PASSWORD_RESET
+  CONTACT_ADDED
+  CONTACT_VERIFIED
+  CONTACT_CORRECTED
+  PROFILE_EDITED
+  EMERGENCY_PASSWORD_RESET
+  EMERGENCY_CONTACT_CORRECTION
 }
 
 // Feature 006: client financial management.
@@ -177,11 +191,20 @@ enum SubmissionRoute {
 model StaffUser {
   id           String    @id @default(uuid()) @db.Uuid
   name         String
-  email        String    @unique
+  // VM-001: optional, unique, lower case. An existing email stays unverified until its owner verifies it (SET-14).
+  email        String?   @unique
   phone        String?
   role         StaffRole
   passwordHash String    @map("password_hash")
   revokedAt    DateTime? @map("revoked_at")
+  // VM-001 verified contacts (FR-025 to FR-031). phone_normalized has a partial unique index where verified.
+  emailVerifiedAt       DateTime? @map("email_verified_at")
+  phoneNormalized       String?   @map("phone_normalized")
+  phoneVerifiedAt       DateTime? @map("phone_verified_at")
+  pictureStorageKey     String?   @map("picture_storage_key")
+  pictureMediaType      String?   @map("picture_media_type")
+  mustChangePassword    Boolean   @default(false) @map("must_change_password")
+  contactReviewRequired Boolean   @default(false) @map("contact_review_required")
   createdAt    DateTime  @default(now()) @map("created_at")
   createdById  String    @map("created_by") @db.Uuid
   updatedAt    DateTime  @updatedAt @map("updated_at")
@@ -278,8 +301,97 @@ model StaffUser {
   attachmentsUpdated FinancialAttachment[] @relation("AttachmentUpdatedBy")
   attachmentRemovalsCreated FinancialAttachmentRemoval[] @relation("AttachmentRemovalCreatedBy")
   attachmentRemovalsUpdated FinancialAttachmentRemoval[] @relation("AttachmentRemovalUpdatedBy")
+  // VM-001
+  historyAbout          HistoryEntry[]    @relation("HistoryStaffTarget")
+  invitationsCreated    StaffInvitation[] @relation("InvitationCreatedBy")
+  invitationsUpdated    StaffInvitation[] @relation("InvitationUpdatedBy")
+  invitationsAccepted   StaffInvitation[] @relation("InvitationStaffUser")
+  otpChallengesCreated  OtpChallenge[]    @relation("OtpCreatedBy")
+  otpChallengesUpdated  OtpChallenge[]    @relation("OtpUpdatedBy")
+  otpChallengesFor      OtpChallenge[]    @relation("OtpStaffUser")
 
   @@map("staff_users")
+}
+
+// VM-001 invitations (FR-001 to FR-010, SET-21, SET-22). REPLACED is an invitation status, not an account state.
+enum ContactKind {
+  EMAIL
+  MOBILE
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REPLACED
+  REVOKED
+}
+
+enum OtpPurpose {
+  INVITATION
+  CONTACT_VERIFICATION
+  RECOVERY
+}
+
+enum SystemActor {
+  ICON_EMERGENCY_RECOVERY
+}
+
+model StaffInvitation {
+  id           String           @id @default(uuid()) @db.Uuid
+  contactKind  ContactKind      @map("contact_kind")
+  contactValue String           @map("contact_value")
+  role         StaffRole
+  expiresAt    DateTime         @map("expires_at")
+  status       InvitationStatus @default(PENDING)
+  replacedById String?          @unique @map("replaced_by_id") @db.Uuid
+  staffUserId  String?          @map("staff_user_id") @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at")
+  createdById  String           @map("created_by") @db.Uuid
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+  updatedById  String           @map("updated_by") @db.Uuid
+
+  replacedBy    StaffInvitation?  @relation("InvitationReplacement", fields: [replacedById], references: [id], onDelete: Restrict)
+  replaces      StaffInvitation?  @relation("InvitationReplacement")
+  staffUser     StaffUser?        @relation("InvitationStaffUser", fields: [staffUserId], references: [id], onDelete: Restrict)
+  createdBy     StaffUser         @relation("InvitationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy     StaffUser         @relation("InvitationUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  otpChallenges OtpChallenge[]
+  history       HistoryEntry[]
+
+  // One pending invitation per contact value: partial unique index written by hand in the migration.
+  @@index([contactValue, status])
+  @@map("staff_invitations")
+}
+
+// One-time code challenges for all three purposes (research R-02). Only an HMAC of the code is stored.
+model OtpChallenge {
+  id            String      @id @default(uuid()) @db.Uuid
+  purpose       OtpPurpose
+  invitationId  String?     @map("invitation_id") @db.Uuid
+  staffUserId   String?     @map("staff_user_id") @db.Uuid
+  channel       ContactKind
+  destination   String
+  codeHmac      String      @map("code_hmac")
+  expiresAt     DateTime    @map("expires_at")
+  wrongAttempts Int         @default(0) @map("wrong_attempts")
+  sendCount     Int         @default(1) @map("send_count")
+  lastSentAt    DateTime    @map("last_sent_at")
+  consumedAt    DateTime?   @map("consumed_at")
+  invalidatedAt DateTime?   @map("invalidated_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  createdById   String      @map("created_by") @db.Uuid
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+  updatedById   String      @map("updated_by") @db.Uuid
+
+  invitation StaffInvitation? @relation(fields: [invitationId], references: [id], onDelete: Restrict)
+  staffUser  StaffUser?       @relation("OtpStaffUser", fields: [staffUserId], references: [id], onDelete: Restrict)
+  createdBy  StaffUser        @relation("OtpCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy  StaffUser        @relation("OtpUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@index([invitationId])
+  @@index([staffUserId, purpose])
+  @@map("otp_challenges")
 }
 
 model Session {
@@ -959,13 +1071,19 @@ model HistoryEntry {
   clientAdvanceId   String?       @map("client_advance_id") @db.Uuid
   clientQuotationId     String?   @map("client_quotation_id") @db.Uuid
   clientPurchaseOrderId String?   @map("client_purchase_order_id") @db.Uuid
+  // VM-001: a staff account as the target (DEC-20).
+  staffUserId       String?       @map("staff_user_id") @db.Uuid
+  // VM-001 T048 (approved 2026-12-02): an invitation as the target, for invitation events before any account exists.
+  staffInvitationId String?       @map("staff_invitation_id") @db.Uuid
   action            HistoryAction
   changes           Json          @default("{}")
   details           Json          @default("{}")
   createdAt         DateTime      @default(now()) @map("created_at")
-  createdById       String        @map("created_by") @db.Uuid
+  // Null only for the system actor ICON Emergency Recovery, on its two events (DEC-27, SET-20; check constraint).
+  createdById       String?       @map("created_by") @db.Uuid
   updatedAt         DateTime      @updatedAt @map("updated_at")
-  updatedById       String        @map("updated_by") @db.Uuid
+  updatedById       String?       @map("updated_by") @db.Uuid
+  systemActor       SystemActor?  @map("system_actor")
 
   vendor          Vendor?          @relation(fields: [vendorId], references: [id], onDelete: Restrict)
   project         Project?         @relation(fields: [projectId], references: [id], onDelete: Restrict)
@@ -974,8 +1092,10 @@ model HistoryEntry {
   clientAdvance   ClientAdvance?   @relation(fields: [clientAdvanceId], references: [id], onDelete: Restrict)
   clientQuotation     ClientQuotation?     @relation(fields: [clientQuotationId], references: [id], onDelete: Restrict)
   clientPurchaseOrder ClientPurchaseOrder? @relation(fields: [clientPurchaseOrderId], references: [id], onDelete: Restrict)
-  createdBy       StaffUser        @relation("HistoryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedBy       StaffUser        @relation("HistoryUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  staffUser       StaffUser?       @relation("HistoryStaffTarget", fields: [staffUserId], references: [id], onDelete: Restrict)
+  staffInvitation StaffInvitation? @relation(fields: [staffInvitationId], references: [id], onDelete: Restrict)
+  createdBy       StaffUser?       @relation("HistoryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy       StaffUser?       @relation("HistoryUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
 
   @@index([vendorId, createdAt])
   @@index([projectId, createdAt])
@@ -984,6 +1104,8 @@ model HistoryEntry {
   @@index([clientAdvanceId, createdAt])
   @@index([clientQuotationId, createdAt])
   @@index([clientPurchaseOrderId, createdAt])
+  @@index([staffUserId, createdAt])
+  @@index([staffInvitationId, createdAt])
   @@map("history_entries")
 }
 
