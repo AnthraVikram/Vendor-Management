@@ -1,0 +1,9 @@
+# Historical as-built feature specifications (specs/001 to specs/006) are kept for
+# traceability only and must not appear in the knowledge graph as current requirements.
+# The governing specifications are in specs/baseline/, which stays in the graph.
+/specs/001-core-auth-directory/
+/specs/002-timelines-delays/
+/specs/003-import-documents-advances/
+/specs/004-vendor-project-visibility/
+/specs/005-ui-ux-overhaul/
+/specs/006-project-financial-foundation/
