@@ -77,6 +77,8 @@ web/src/pages/dashboard.tsx, project-detail.tsx, vendor-detail.tsx
 2. **After VM-002's schema and rules**: assignment status, progress, overview, directory figures, dashboard groups, filters, sorting, attention list, recent delays and issues; link-removal clearing; remove Missing update.
 3. **After VM-002's legacy migration**: verify the milestone views on migrated data (spec Dependencies).
 
+**Merge timing (SET-23)**: the preparatory link and section verification in phase 1 may happen earlier, on the VM-004 branch. The VM-004 pull request MUST merge immediately after VM-002, with no pilot deployment between them.
+
 Changed dashboard and overview screens are built in this pull request to VM-005's rules (VM-005-FR-029, FR-038; SET-17).
 
 ## Dependencies
