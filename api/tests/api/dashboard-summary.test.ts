@@ -147,6 +147,8 @@ describe('lists behind the tiles (US4-6, FR-026)', () => {
 
   it('lists exactly the unreversed advances behind each money tile, newest received first, with the project', async () => {
     const { admin, projects, advances, asOffice } = await setup();
+    // Same-millisecond inserts tie on created_at; make "later-recorded" unambiguous for the 1st-of-month case.
+    await prisma.clientAdvance.update({ where: { id: advances.monthStart.id }, data: { createdAt: new Date(advances.thisMonth.createdAt.getTime() + 1000) } });
     await reverseAdvance({ advanceId: advances.lastMonth.id, reason: 'Wrong project.', actorId: admin.id });
 
     // Newest received_on first; on the 1st of a month both current-month advances share a date, and the later-recorded one leads.

@@ -11,9 +11,11 @@
   ],
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "seed": "node scripts/seed.mjs",
     "lint": "eslint .",
     "typecheck": "npm run typecheck -w api && npm run typecheck -w web",
-    "test": "npm run test -w api && npm run test -w web",
+    "test": "npm run test -w api && npm run test -w web && npm run test:scripts",
+    "test:scripts": "vitest run --dir scripts",
     "format": "prettier --write ."
   },
   "devDependencies": {
