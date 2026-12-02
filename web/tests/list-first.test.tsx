@@ -235,7 +235,8 @@ describe('Edit project form (FR-003, FR-007)', () => {
       return json(200, []);
     }));
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    render(<ProjectDetail id="p1" />);
+    // VM-002-FR-018: the project opens on the Board, so a test of the Overview opens that tab.
+    render(<ProjectDetail id="p1" tab="overview" />);
     const form = await screen.findByRole('form', { name: 'Edit project' });
     for (const legend of ['Basics', 'Client', 'Dates']) {
       expect(within(form).getByRole('group', { name: legend })).toBeInTheDocument();

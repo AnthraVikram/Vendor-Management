@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { ScheduleForm } from '../src/pages/project-detail';
 
 describe('schedule form', () => {
-  it('sends task, date, times, and team size', async () => {
+  it('sends the milestone, task, date, times, and team size', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 201,
@@ -12,7 +12,9 @@ describe('schedule form', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     const onSaved = vi.fn();
-    render(<ScheduleForm projectId="project-1" vendors={[{ id: 'vendor-1', name: 'Mehta' }]} onSaved={onSaved} />);
+    // VM-002 FR-039, FR-041: a schedule is for a milestone; the form offers the project's milestones.
+    render(<ScheduleForm projectId="project-1" vendors={[{ id: 'vendor-1', name: 'Mehta' }]} milestones={[{ id: 'm1', name: 'Civil works' }, { id: 'm2', name: 'Kitchen' }]} onSaved={onSaved} />);
+    await userEvent.selectOptions(screen.getByLabelText('Milestone'), 'm2');
     await userEvent.type(screen.getByLabelText('Task'), 'Floor tiling');
     await userEvent.type(screen.getByLabelText('Date'), '2026-11-02');
     await userEvent.clear(screen.getByLabelText('Start'));
@@ -24,7 +26,7 @@ describe('schedule form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
     expect(fetchMock).toHaveBeenCalled();
     const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
-    expect(body).toMatchObject({ task: 'Floor tiling', work_date: '2026-11-02', start_time: '09:00', end_time: '12:00', required_team_size: 4 });
+    expect(body).toMatchObject({ milestone_id: 'm2', task: 'Floor tiling', work_date: '2026-11-02', start_time: '09:00', end_time: '12:00', required_team_size: 4 });
     expect(onSaved).toHaveBeenCalled();
   });
 });

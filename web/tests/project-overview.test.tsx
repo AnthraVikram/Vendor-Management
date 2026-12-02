@@ -35,6 +35,13 @@ const timelineItem = {
   archived: false, flags: [], after_project_completion: true,
 };
 
+const emptyBoard = {
+  project: { id: 'p1', name: 'Lake House', status: 'ACTIVE', archived: false, expected_completion_date: '2026-12-20' },
+  today: '2026-11-01', progress: { done: 0, total: 0, percent: 0 },
+  summary: { milestones_total: 0, milestones_completed: 0, overdue_milestones: 0, tasks_total: 0, tasks_done: 0 },
+  milestones: [], archived_milestones: [], standalone_tasks: [], archived_tasks: [], recent_changes: [], delays: [], coordination_issues: [],
+};
+
 function mockFetch(body: unknown, items: unknown[] = [timelineItem]) {
   const fetchMock = vi.fn(async (input: RequestInfo, init?: RequestInit) => {
     const url = String(input);
@@ -45,6 +52,7 @@ function mockFetch(body: unknown, items: unknown[] = [timelineItem]) {
     if (url === '/api/projects/p1/client-advances') {
       return json(200, { project: { id: 'p1', name: 'Lake House', client_name: null, archived: false }, net_amount: '0.00', advances: [] });
     }
+    if (url === '/api/projects/p1/board') return json(200, emptyBoard);
     if (url.startsWith('/api/projects/p1/timeline')) {
       return json(200, { project: { id: 'p1', name: 'Lake House', archived: false }, items, archived_items: [], delays: [], coordination_issues: [] });
     }
@@ -57,7 +65,8 @@ function mockFetch(body: unknown, items: unknown[] = [timelineItem]) {
 describe('project overview', () => {
   it('shows the project facts, health, progress, overdue count and up to 5 upcoming items (US5-6, FR-009a)', async () => {
     mockFetch(project());
-    render(<ProjectDetail id="p1" />);
+    // VM-002-FR-018: the project opens on the Board, so a test of the Overview opens that tab.
+    render(<ProjectDetail id="p1" tab="overview" />);
     const overview = await screen.findByRole('region', { name: 'Overview' });
     expect(within(overview).getByText('Mehta Family')).toBeInTheDocument();
     expect(within(overview).getByText('Pune')).toBeInTheDocument();
@@ -82,7 +91,8 @@ describe('project overview', () => {
 
   it('says "No activities yet" with no bar when the project has no items (US5-7, FR-016a)', async () => {
     mockFetch(project({ progress: { done: 0, total: 0 }, overdue_count: 0, after_completion_count: 0, upcoming: [] }));
-    render(<ProjectDetail id="p1" />);
+    // VM-002-FR-018: the project opens on the Board, so a test of the Overview opens that tab.
+    render(<ProjectDetail id="p1" tab="overview" />);
     const overview = await screen.findByRole('region', { name: 'Overview' });
     expect(within(overview).getByText('No activities yet')).toBeInTheDocument();
     expect(within(overview).queryByText(/items done/)).toBeNull();
@@ -91,14 +101,16 @@ describe('project overview', () => {
 
   it('shows when a Completed project was completed, or just "Completed" when history has no date (US5-12, US5-13, FR-014a)', async () => {
     mockFetch(project({ status: 'COMPLETED', health: 'COMPLETED', completed_on: '2026-12-03' }));
-    const { unmount } = render(<ProjectDetail id="p1" />);
+    // VM-002-FR-018: the project opens on the Board, so a test of the Overview opens that tab.
+    const { unmount } = render(<ProjectDetail id="p1" tab="overview" />);
     const overview = await screen.findByRole('region', { name: 'Overview' });
     // Superseded (Feature 005 FR-042, T042): dates read "9 Nov 2026" and recorded times "9 Nov 2026, 14:05".
     expect(within(overview).getByText('Completed on 3 Dec 2026')).toBeInTheDocument();
     unmount();
 
     mockFetch(project({ status: 'COMPLETED', health: 'COMPLETED', completed_on: null }));
-    render(<ProjectDetail id="p1" />);
+    // VM-002-FR-018: the project opens on the Board, so a test of the Overview opens that tab.
+    render(<ProjectDetail id="p1" tab="overview" />);
     const again = await screen.findByRole('region', { name: 'Overview' });
     expect(within(again).getByText('Completed', { selector: 'dd' })).toBeInTheDocument();
     expect(within(again).queryByText(/Completed on/)).toBeNull();
@@ -107,7 +119,8 @@ describe('project overview', () => {
   it('edits every project field through PATCH (US5-9, Feature 001 T078)', async () => {
     const notices = collectNotices();
     const fetchMock = mockFetch(project());
-    render(<ProjectDetail id="p1" />);
+    // VM-002-FR-018: the project opens on the Board, so a test of the Overview opens that tab.
+    render(<ProjectDetail id="p1" tab="overview" />);
     await screen.findByRole('region', { name: 'Overview' });
     const form = within(screen.getByRole('form', { name: 'Edit project' }));
     expect(form.getByLabelText('Name')).toHaveValue('Lake House');
@@ -125,21 +138,22 @@ describe('project overview', () => {
     expect(notices).toEqual(['Project updated']);
   });
 
-  it('marks timeline items due after the project completion date (US5-14, FR-015b)', async () => {
+  // VM-002 T019, T029 supersede the per-item marker on the former Timeline tab: that tab is now the Board's read-only
+  // "Earlier timeline records" (SET-28). The Overview's count of items due after completion (FR-015b) is kept.
+  it('says how many items are due after the project completion date (US5-14, FR-015b)', async () => {
     mockFetch(project());
-    // VM-005-FR-013 (T011): the project's areas are tabs now, so the test opens the tab it checks.
-    render(<ProjectDetail id="p1" tab="timeline" />);
-    const timeline = await screen.findByRole('region', { name: 'Timeline' });
-    expect(await within(timeline).findByText('After project completion date')).toBeInTheDocument();
+    render(<ProjectDetail id="p1" tab="overview" />);
+    const overview = await screen.findByRole('region', { name: 'Overview' });
+    expect(within(overview).getByText('2 items are due after the expected completion date')).toBeInTheDocument();
   });
 
-  it('says "No activities yet" on an empty timeline and offers to add an item (FR-031)', async () => {
+  // VM-002 T013 supersedes the empty Timeline tab: an empty Board says so and offers to add, with focus in the form.
+  it('says the board is empty and offers to add a milestone, focusing the form (FR-031)', async () => {
     mockFetch(project({ upcoming: [], progress: { done: 0, total: 0 } }), []);
-    render(<ProjectDetail id="p1" tab="timeline" />);
-    const timeline = await screen.findByRole('region', { name: 'Timeline' });
-    expect(await within(timeline).findByText('No activities yet')).toBeInTheDocument();
-    expect(within(timeline).queryByText('No timeline items yet.')).toBeNull();
-    await userEvent.click(within(timeline).getByRole('button', { name: 'Add an item' }));
-    expect(within(screen.getByRole('form', { name: 'Add timeline item' })).getByLabelText('Type')).toHaveFocus();
+    render(<ProjectDetail id="p1" />);
+    const board = await screen.findByRole('region', { name: 'Milestones and tasks' });
+    expect(within(board).getByText(/No milestones or tasks yet/)).toBeInTheDocument();
+    await userEvent.click(within(board).getByRole('button', { name: 'Add milestone' }));
+    expect(within(screen.getByRole('form', { name: 'Add milestone' })).getByLabelText('Name')).toHaveFocus();
   });
 });

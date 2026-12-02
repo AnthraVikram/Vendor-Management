@@ -301,6 +301,20 @@ model StaffUser {
   attachmentsUpdated FinancialAttachment[] @relation("AttachmentUpdatedBy")
   attachmentRemovalsCreated FinancialAttachmentRemoval[] @relation("AttachmentRemovalCreatedBy")
   attachmentRemovalsUpdated FinancialAttachmentRemoval[] @relation("AttachmentRemovalUpdatedBy")
+  // VM-002
+  milestonesCreated            Milestone[]             @relation("MilestoneCreatedBy")
+  milestonesUpdated            Milestone[]             @relation("MilestoneUpdatedBy")
+  milestoneVendorsCreated      MilestoneVendor[]       @relation("MilestoneVendorCreatedBy")
+  milestoneVendorsUpdated      MilestoneVendor[]       @relation("MilestoneVendorUpdatedBy")
+  milestoneVendorsRemoved      MilestoneVendor[]       @relation("MilestoneVendorRemovedBy")
+  tasksCreated                 Task[]                  @relation("TaskCreatedBy")
+  tasksUpdated                 Task[]                  @relation("TaskUpdatedBy")
+  taskStatusChangesCreated     TaskStatusChange[]      @relation("TaskStatusChangeCreatedBy")
+  taskStatusChangesUpdated     TaskStatusChange[]      @relation("TaskStatusChangeUpdatedBy")
+  milestoneStatusChangesCreated MilestoneStatusChange[] @relation("MilestoneStatusChangeCreatedBy")
+  milestoneStatusChangesUpdated MilestoneStatusChange[] @relation("MilestoneStatusChangeUpdatedBy")
+  reconciliationFlagsCreated   LegacyReconciliationFlag[] @relation("ReconciliationFlagCreatedBy")
+  reconciliationFlagsUpdated   LegacyReconciliationFlag[] @relation("ReconciliationFlagUpdatedBy")
   // VM-001
   historyAbout          HistoryEntry[]    @relation("HistoryStaffTarget")
   invitationsCreated    StaffInvitation[] @relation("InvitationCreatedBy")
@@ -467,6 +481,7 @@ model Vendor {
   importRows            VendorImportRow[]
   documents             Document[]
   historyEntries        HistoryEntry[]
+  milestoneVendors      MilestoneVendor[]
 
   @@map("vendors")
 }
@@ -621,6 +636,9 @@ model Project {
   historyEntries     HistoryEntry[]
   clientQuotation      ClientQuotation?
   clientPurchaseOrders ClientPurchaseOrder[]
+  // VM-002
+  milestones          Milestone[]
+  tasks               Task[]
 
   @@map("projects")
 }
@@ -707,6 +725,8 @@ model WorkSchedule {
   id               String      @id @default(uuid()) @db.Uuid
   vendorId         String      @map("vendor_id") @db.Uuid
   projectId        String      @map("project_id") @db.Uuid
+  // VM-002: required by the API for new and edited schedules (FR-039, FR-041); null on legacy unmatched schedules.
+  milestoneId      String?     @map("milestone_id") @db.Uuid
   task             String
   workDate         DateTime    @map("work_date") @db.Date
   startTime        String      @map("start_time")
@@ -721,6 +741,7 @@ model WorkSchedule {
 
   vendor    Vendor  @relation(fields: [vendorId], references: [id])
   project   Project @relation(fields: [projectId], references: [id])
+  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
   createdBy StaffUser @relation("ScheduleCreatedBy", fields: [createdById], references: [id])
   updatedBy StaffUser @relation("ScheduleUpdatedBy", fields: [updatedById], references: [id])
   prices    TaskPriceEntry[]
@@ -794,6 +815,9 @@ model TimelineItem {
   progressUpdates    TimelineProgressUpdate[]
   delays             Delay[]
   coordinationIssues CoordinationIssue[]
+  // VM-002: the milestone or task created from this record by the legacy migration (SET-13, DEC-23).
+  milestone          Milestone? @relation("MilestoneLegacyItem")
+  task               Task?      @relation("TaskLegacyItem")
 
   @@index([projectId, archived, deadline, name])
   @@index([responsibleVendorId])
@@ -863,6 +887,9 @@ model Delay {
   id             String   @id @default(uuid()) @db.Uuid
   projectId      String   @map("project_id") @db.Uuid
   timelineItemId String?  @map("timeline_item_id") @db.Uuid
+  // VM-002: at most one of the legacy item, a milestone or a task (delays_target_ck).
+  milestoneId    String?  @map("milestone_id") @db.Uuid
+  taskId         String?  @map("task_id") @db.Uuid
   reason         String
   createdAt      DateTime @default(now()) @map("created_at")
   createdById    String   @map("created_by") @db.Uuid
@@ -871,6 +898,8 @@ model Delay {
 
   project      Project       @relation(fields: [projectId], references: [id])
   timelineItem TimelineItem? @relation(fields: [timelineItemId], references: [id])
+  milestone    Milestone?    @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
+  task         Task?         @relation(fields: [taskId], references: [id], onDelete: Restrict)
   createdBy    StaffUser     @relation("DelayCreatedBy", fields: [createdById], references: [id])
   updatedBy    StaffUser     @relation("DelayUpdatedBy", fields: [updatedById], references: [id])
 
@@ -881,6 +910,9 @@ model CoordinationIssue {
   id             String   @id @default(uuid()) @db.Uuid
   projectId      String   @map("project_id") @db.Uuid
   timelineItemId String?  @map("timeline_item_id") @db.Uuid
+  // VM-002: at most one of the legacy item, a milestone or a task (coordination_issues_target_ck).
+  milestoneId    String?  @map("milestone_id") @db.Uuid
+  taskId         String?  @map("task_id") @db.Uuid
   description    String
   createdAt      DateTime @default(now()) @map("created_at")
   createdById    String   @map("created_by") @db.Uuid
@@ -889,6 +921,8 @@ model CoordinationIssue {
 
   project      Project                   @relation(fields: [projectId], references: [id])
   timelineItem TimelineItem?             @relation(fields: [timelineItemId], references: [id])
+  milestone    Milestone?                @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
+  task         Task?                     @relation(fields: [taskId], references: [id], onDelete: Restrict)
   vendors      CoordinationIssueVendor[]
   createdBy    StaffUser                 @relation("IssueCreatedBy", fields: [createdById], references: [id])
   updatedBy    StaffUser                 @relation("IssueUpdatedBy", fields: [updatedById], references: [id])
@@ -1327,4 +1361,180 @@ model FinancialAttachmentRemoval {
   financialAttachment FinancialAttachment @relation(fields: [financialAttachmentId], references: [id], onDelete: Restrict)
 
   @@map("financial_attachment_removals")
+}
+
+// VM-002 Timelines & Delays: milestones and tasks replace timeline items (SET-13, DEC-23). Legacy timeline tables stay
+// unchanged and read-only. Milestone status and progress are derived from non-archived tasks, never stored (FR-025).
+enum MilestoneResponsibleKind {
+  NONE
+  FIRM_TEAM
+  VENDORS
+}
+
+enum TaskStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  DONE
+}
+
+enum MilestoneStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum TaskStatusSource {
+  STAFF
+  MIGRATED
+}
+
+enum ReconciliationEntity {
+  TIMELINE_ITEM
+  WORK_SCHEDULE
+  RESPONSIBILITY
+  STATUS
+}
+
+model Milestone {
+  id                   String                   @id @default(uuid()) @db.Uuid
+  projectId            String                   @map("project_id") @db.Uuid
+  name                 String
+  description          String?
+  targetDate           DateTime?                @map("target_date") @db.Date
+  responsibleKind      MilestoneResponsibleKind @default(NONE) @map("responsible_kind")
+  archived             Boolean                  @default(false)
+  legacyTimelineItemId String?                  @unique @map("legacy_timeline_item_id") @db.Uuid
+  createdAt            DateTime                 @default(now()) @map("created_at")
+  createdById          String                   @map("created_by") @db.Uuid
+  updatedAt            DateTime                 @updatedAt @map("updated_at")
+  updatedById          String                   @map("updated_by") @db.Uuid
+
+  project            Project                 @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  legacyTimelineItem TimelineItem?           @relation("MilestoneLegacyItem", fields: [legacyTimelineItemId], references: [id], onDelete: Restrict)
+  createdBy          StaffUser               @relation("MilestoneCreatedBy", fields: [createdById], references: [id])
+  updatedBy          StaffUser               @relation("MilestoneUpdatedBy", fields: [updatedById], references: [id])
+  vendors            MilestoneVendor[]
+  tasks              Task[]
+  statusChanges      MilestoneStatusChange[]
+  delays             Delay[]
+  coordinationIssues CoordinationIssue[]
+  schedules          WorkSchedule[]
+
+  @@index([projectId, archived])
+  @@map("milestones")
+}
+
+// One current row per milestone and vendor (milestone_vendors_current_key, partial unique index). Ending a row keeps it.
+model MilestoneVendor {
+  id          String    @id @default(uuid()) @db.Uuid
+  milestoneId String    @map("milestone_id") @db.Uuid
+  vendorId    String    @map("vendor_id") @db.Uuid
+  removedAt   DateTime? @map("removed_at")
+  removedById String?   @map("removed_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  createdById String    @map("created_by") @db.Uuid
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  updatedById String    @map("updated_by") @db.Uuid
+
+  milestone Milestone  @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
+  vendor    Vendor     @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  createdBy StaffUser  @relation("MilestoneVendorCreatedBy", fields: [createdById], references: [id])
+  updatedBy StaffUser  @relation("MilestoneVendorUpdatedBy", fields: [updatedById], references: [id])
+  removedBy StaffUser? @relation("MilestoneVendorRemovedBy", fields: [removedById], references: [id], onDelete: Restrict)
+
+  @@index([milestoneId])
+  @@index([vendorId])
+  @@map("milestone_vendors")
+}
+
+// No dates (FR-008) and no vendor column (FR-015). A task without a milestone is a standalone project task (FR-014).
+model Task {
+  id                   String     @id @default(uuid()) @db.Uuid
+  projectId            String     @map("project_id") @db.Uuid
+  milestoneId          String?    @map("milestone_id") @db.Uuid
+  name                 String
+  description          String?
+  status               TaskStatus @default(NOT_STARTED)
+  archived             Boolean    @default(false)
+  legacyTimelineItemId String?    @unique @map("legacy_timeline_item_id") @db.Uuid
+  createdAt            DateTime   @default(now()) @map("created_at")
+  createdById          String     @map("created_by") @db.Uuid
+  updatedAt            DateTime   @updatedAt @map("updated_at")
+  updatedById          String     @map("updated_by") @db.Uuid
+
+  project            Project               @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  milestone          Milestone?            @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
+  legacyTimelineItem TimelineItem?         @relation("TaskLegacyItem", fields: [legacyTimelineItemId], references: [id], onDelete: Restrict)
+  createdBy          StaffUser             @relation("TaskCreatedBy", fields: [createdById], references: [id])
+  updatedBy          StaffUser             @relation("TaskUpdatedBy", fields: [updatedById], references: [id])
+  statusChanges      TaskStatusChange[]
+  triggeredChanges   MilestoneStatusChange[]
+  delays             Delay[]
+  coordinationIssues CoordinationIssue[]
+
+  @@index([projectId, archived])
+  @@index([milestoneId])
+  @@map("tasks")
+}
+
+// Append-only (FR-016, FR-017). old_status is null only on a task's first MIGRATED entry (SET-13 item 8).
+model TaskStatusChange {
+  id          String           @id @default(uuid()) @db.Uuid
+  taskId      String           @map("task_id") @db.Uuid
+  oldStatus   TaskStatus?      @map("old_status")
+  newStatus   TaskStatus       @map("new_status")
+  source      TaskStatusSource
+  seq         Int              @unique @default(autoincrement())
+  createdAt   DateTime         @default(now()) @map("created_at")
+  createdById String           @map("created_by") @db.Uuid
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  updatedById String           @map("updated_by") @db.Uuid
+
+  task      Task      @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  createdBy StaffUser @relation("TaskStatusChangeCreatedBy", fields: [createdById], references: [id])
+  updatedBy StaffUser @relation("TaskStatusChangeUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([taskId, seq])
+  @@map("task_status_changes")
+}
+
+// Append-only automatic changes of the derived milestone status (FR-026, FR-028; research R-03).
+model MilestoneStatusChange {
+  id            String          @id @default(uuid()) @db.Uuid
+  milestoneId   String          @map("milestone_id") @db.Uuid
+  oldStatus     MilestoneStatus @map("old_status")
+  newStatus     MilestoneStatus @map("new_status")
+  triggerTaskId String?         @map("trigger_task_id") @db.Uuid
+  automatic     Boolean         @default(true)
+  seq           Int             @unique @default(autoincrement())
+  createdAt     DateTime        @default(now()) @map("created_at")
+  createdById   String          @map("created_by") @db.Uuid
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+  updatedById   String          @map("updated_by") @db.Uuid
+
+  milestone   Milestone @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
+  triggerTask Task?     @relation(fields: [triggerTaskId], references: [id], onDelete: Restrict)
+  createdBy   StaffUser @relation("MilestoneStatusChangeCreatedBy", fields: [createdById], references: [id])
+  updatedBy   StaffUser @relation("MilestoneStatusChangeUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([milestoneId, seq])
+  @@map("milestone_status_changes")
+}
+
+// Written by the legacy migration only; no in-app screen in the pilot, listed in the migration report (DEC-33).
+model LegacyReconciliationFlag {
+  id          String               @id @default(uuid()) @db.Uuid
+  entity      ReconciliationEntity
+  entityId    String               @map("entity_id") @db.Uuid
+  reason      String
+  createdAt   DateTime             @default(now()) @map("created_at")
+  createdById String               @map("created_by") @db.Uuid
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+  updatedById String               @map("updated_by") @db.Uuid
+
+  createdBy StaffUser @relation("ReconciliationFlagCreatedBy", fields: [createdById], references: [id])
+  updatedBy StaffUser @relation("ReconciliationFlagUpdatedBy", fields: [updatedById], references: [id])
+
+  @@unique([entity, entityId])
+  @@map("legacy_reconciliation_flags")
 }

@@ -9,6 +9,7 @@ import {
   resetDatabase,
   signIn,
 } from '../helpers';
+import { prisma } from '../../src/db';
 
 type Flag = { type: string; days_overdue?: number; last_update_on?: string };
 type Item = { id: string; name: string; flags: Flag[] };
@@ -72,22 +73,20 @@ describe('timeline flags', () => {
     expect(flags['Soon and stale']).toEqual([{ type: 'DUE_SOON' }, { type: 'MISSING_UPDATE', last_update_on: dayOffset(-8) }]);
   });
 
-  it('follows deadline changes and new updates (US3-5, US3-6, Edge Cases)', async () => {
+  // VM-002 T029 supersedes the write half of "follows deadline changes and new updates": legacy deadlines and updates can
+  // no longer be changed through the API. The read half is kept: flags follow the stored deadline and the latest update.
+  it('follows the stored deadline and the latest legacy update (US3-5, US3-6, Edge Cases, read half kept)', async () => {
     const { admin, session, project } = await setup();
     const late = await createTimelineItem(admin.id, { projectId: project.id, name: 'Late', deadline: dayOffset(-1) });
-    const moved = await session.client.patch(`/api/timeline-items/${late.id}`).send({ deadline: dayOffset(2) });
-    expect(moved.body.flags).toEqual([{ type: 'DUE_SOON' }]);
-    const detail = await session.client.get(`/api/timeline-items/${late.id}`);
-    expect(detail.body.date_changes[0]).toMatchObject({ field: 'DEADLINE', old_value: dayOffset(-1), new_value: dayOffset(2) });
-
-    const earlier = await session.client.patch(`/api/timeline-items/${late.id}`).send({ deadline: dayOffset(-3) });
-    expect(earlier.body.flags).toEqual([{ type: 'OVERDUE', days_overdue: 3 }]);
+    expect((await flagsByName(session, project.id))['Late']).toEqual([{ type: 'OVERDUE', days_overdue: 1 }]);
+    await prisma.timelineItem.update({ where: { id: late.id }, data: { deadline: new Date(`${dayOffset(2)}T00:00:00Z`) } });
+    expect((await flagsByName(session, project.id))['Late']).toEqual([{ type: 'DUE_SOON' }]);
 
     const stale = await createTimelineItem(admin.id, { projectId: project.id, name: 'Stale', deadline: dayOffset(30) });
     await insertProgressUpdate({ itemId: stale.id, status: 'IN_PROGRESS', actorId: admin.id, createdAt: indiaNoon(dayOffset(-9)) });
     expect((await flagsByName(session, project.id))['Stale']).toEqual([{ type: 'MISSING_UPDATE', last_update_on: dayOffset(-9) }]);
-    const updated = await session.client.post(`/api/timeline-items/${stale.id}/progress-updates`).send({ status: 'IN_PROGRESS' });
-    expect(updated.body.flags).toEqual([]);
+    await insertProgressUpdate({ itemId: stale.id, status: 'IN_PROGRESS', actorId: admin.id });
+    expect((await flagsByName(session, project.id))['Stale']).toEqual([]);
   });
 
   it('gives archived items no flags and keeps flags on an archived project (US3-8, FR-015)', async () => {
@@ -107,8 +106,9 @@ describe('timeline flags', () => {
   it('does not let anyone set or clear a flag directly (FR-015)', async () => {
     const { admin, session, project } = await setup();
     const late = await createTimelineItem(admin.id, { projectId: project.id, name: 'Late', deadline: dayOffset(-1) });
+    // VM-002 T029: every legacy write is now refused outright (410), not only a flag change (400 before).
     const attempt = await session.client.patch(`/api/timeline-items/${late.id}`).send({ flags: [] });
-    expect(attempt.status).toBe(400);
+    expect(attempt.status).toBe(410);
     expect((await flagsByName(session, project.id))['Late']).toEqual([{ type: 'OVERDUE', days_overdue: 1 }]);
   });
 });

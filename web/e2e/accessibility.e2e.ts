@@ -56,7 +56,7 @@ test('keyboard only: open a project and move between its tabs', async ({ page })
 test.describe('phones (FR-027)', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  for (const target of SIGNED_IN_PAGES.filter((candidate) => ['dashboard', 'vendors', 'projects', 'project vendors', 'staff', 'profile'].includes(candidate.name))) {
+  for (const target of SIGNED_IN_PAGES.filter((candidate) => ['dashboard', 'vendors', 'projects', 'project vendors', 'project board', 'project list and timeline', 'staff', 'profile'].includes(candidate.name))) {
     test(`${target.name}: every button, field and menu item is at least 44 px tall`, async ({ page }) => {
       await stubApi(page);
       await openPage(page, target.hash, target.ready);

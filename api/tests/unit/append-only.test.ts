@@ -26,12 +26,17 @@ const appendOnlyModels = [
   'clientReceiptDecision',
   'financialAttachment',
   'financialAttachmentRemoval',
+  // VM-002: permanent task status history, automatic milestone status history and migration flags (FR-016, FR-017, FR-028).
+  'taskStatusChange',
+  'milestoneStatusChange',
+  'legacyReconciliationFlag',
 ];
 const writeMethods = ['update', 'updateMany', 'upsert', 'delete', 'deleteMany'];
 // Documents may be archived and restored (an update), but never deleted (FR-015, FR-016). A removed vendor-project
 // assignment is kept as a past assignment (Feature 004 FR-013), so links are never deleted either. Project sections and
 // section assignments are removed by flag and kept (Feature 005 FR-010, FR-017).
-const neverDeletedModels = ['document', 'vendorProjectLink', 'projectSection', 'sectionAssignment'];
+// VM-002: milestones and tasks are archived, and a vendor's milestone responsibility is ended, never deleted (spec 9.9).
+const neverDeletedModels = ['document', 'vendorProjectLink', 'projectSection', 'sectionAssignment', 'milestone', 'task', 'milestoneVendor'];
 const deleteMethods = ['delete', 'deleteMany'];
 
 const appendOnlyPattern = new RegExp(`\\.(${appendOnlyModels.join('|')})\\s*\\.\\s*(${writeMethods.join('|')})\\s*\\(`);
@@ -79,6 +84,16 @@ describe('append-only history and financial records', () => {
     expect(neverDeletedPattern.test('await tx.projectSection.delete({ where })')).toBe(true);
     expect(neverDeletedPattern.test('await tx.sectionAssignment.deleteMany({})')).toBe(true);
     expect(neverDeletedPattern.test('await tx.projectSection.update({ data: { removedAt } })')).toBe(false);
+  });
+
+  it('catches a write to VM-002 status history and a deletion of a milestone, task or responsibility', () => {
+    expect(appendOnlyPattern.test('await tx.taskStatusChange.update({})')).toBe(true);
+    expect(appendOnlyPattern.test('await tx.milestoneStatusChange.deleteMany({})')).toBe(true);
+    expect(appendOnlyPattern.test('await tx.taskStatusChange.create({})')).toBe(false);
+    expect(neverDeletedPattern.test('await tx.milestone.delete({ where })')).toBe(true);
+    expect(neverDeletedPattern.test('await tx.task.deleteMany({})')).toBe(true);
+    expect(neverDeletedPattern.test('await tx.milestoneVendor.deleteMany({})')).toBe(true);
+    expect(neverDeletedPattern.test('await tx.milestoneVendor.updateMany({ data: { removedAt } })')).toBe(false);
   });
 
   it('catches a write to a Feature 006 financial record', () => {

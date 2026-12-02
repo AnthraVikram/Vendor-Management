@@ -26,7 +26,50 @@ const projectDetail = {
   links: [{ id: 'l1', vendor_id: 'v1', vendor_name: 'Sharma Interiors', vendor_phone: '98765 43210', vendor_contact_person: 'Ravi Sharma', vendor_categories: [{ id: 'c1', name: 'Carpentry' }], vendor_archived: false, role_on_project: 'Lead carpenter', scope_of_work: 'Wardrobes', note: null, assignment_status: 'IN_PROGRESS' }],
   past_links: [], schedules: [], sections: [], removed_sections: [], sections_version: 'v1',
 };
-const timeline = { project: { id: 'p1', name: 'Lake House', archived: false }, items: [], archived_items: [], delays: [], coordination_issues: [] };
+// VM-002: a board like the approved mock-ups (A to G): a column of each derived status, an overdue milestone with two
+// vendors, an empty undated one, a standalone task, and earlier timeline records.
+const vendorRef = (id: string, name: string) => ({ id, name, archived: false });
+const boardTask = (id: string, name: string, status: string, milestoneId: string | null, vendors: { id: string; name: string; archived: boolean }[] = []) => ({
+  id, name, status, project_id: 'p1', milestone_id: milestoneId, description: null, archived: false,
+  responsible: milestoneId ? { kind: 'VENDORS', vendors } : { kind: 'FIRM_TEAM', vendors: [] },
+  created_at: stamp, updated_at: stamp,
+});
+const boardMilestone = (input: Record<string, unknown>) => ({
+  project_id: 'p1', description: null, target_date: null, status: 'NOT_STARTED', overdue_days: null, responsible_kind: 'NONE', vendors: [],
+  progress: { done: 0, total: 0, percent: 0 }, archived: false, legacy_timeline_item_id: null, tasks: [], created_at: stamp, created_by: asha, updated_at: stamp, updated_by: asha,
+  ...input,
+});
+const electrical = [vendorRef('v1', 'Sri Electricals'), vendorRef('v2', 'AquaFix Plumbing')];
+export const projectBoard = {
+  project: { id: 'p1', name: 'Lake House', status: 'ACTIVE', archived: false, expected_completion_date: '2026-12-20' },
+  today: '2026-12-02',
+  progress: { done: 4, total: 9, percent: 44 },
+  summary: { milestones_total: 4, milestones_completed: 1, overdue_milestones: 1, tasks_total: 9, tasks_done: 4 },
+  milestones: [
+    boardMilestone({ id: 'm1', name: 'Civil works', target_date: '2026-09-30', status: 'COMPLETED', responsible_kind: 'VENDORS', vendors: [vendorRef('v3', 'BuildRight')], progress: { done: 2, total: 2, percent: 100 },
+      tasks: [boardTask('t1', 'Demolition and debris removal', 'DONE', 'm1'), boardTask('t2', 'Wall plastering', 'DONE', 'm1')] }),
+    boardMilestone({ id: 'm2', name: 'Electrical, plumbing', target_date: '2026-11-20', status: 'IN_PROGRESS', overdue_days: 12, responsible_kind: 'VENDORS', vendors: electrical, progress: { done: 1, total: 3, percent: 33 },
+      tasks: [boardTask('t3', 'Fix bathroom fittings', 'NOT_STARTED', 'm2', electrical), boardTask('t4', 'Concealed wiring, first floor', 'IN_PROGRESS', 'm2', electrical), boardTask('t5', 'Ground floor wiring', 'DONE', 'm2', electrical)] }),
+    boardMilestone({ id: 'm3', name: 'Modular kitchen', target_date: '2026-12-15', responsible_kind: 'VENDORS', vendors: [vendorRef('v4', 'Modular Works')], progress: { done: 0, total: 2, percent: 0 },
+      tasks: [boardTask('t6', 'Kitchen measurements', 'NOT_STARTED', 'm3'), boardTask('t7', 'Cabinet fitting', 'NOT_STARTED', 'm3')] }),
+    boardMilestone({ id: 'm4', name: 'Handover', responsible_kind: 'NONE' }),
+  ],
+  archived_milestones: [boardMilestone({ id: 'm5', name: 'Site office setup', target_date: '2026-07-15', status: 'COMPLETED', archived: true, responsible_kind: 'FIRM_TEAM' })],
+  standalone_tasks: [boardTask('s1', 'Arrange site cleaning', 'NOT_STARTED', null), boardTask('s2', 'Confirm utility access', 'DONE', null)],
+  archived_tasks: [],
+  recent_changes: [{ id: 'c1', task: { id: 't4', name: 'Concealed wiring, first floor' }, old_status: 'NOT_STARTED', new_status: 'IN_PROGRESS', created_at: stamp, created_by: asha }],
+  delays: [],
+  coordination_issues: [],
+};
+const earlierRecords = [
+  { id: 'i1', project_id: 'p1', item_type: 'ACTIVITY', name: 'Concealed wiring, first floor', description: null, planned_date: null, deadline: '2026-11-18', responsible: { kind: 'VENDOR', vendor: { id: 'v1', name: 'Sri Electricals', archived: false }, label: 'Sri Electricals' },
+    status: 'IN_PROGRESS', last_update_on: '2026-11-17', done_on: null, archived: false, flags: [], latest_note: 'Waiting for conduit', after_project_completion: false,
+    converted_to: { kind: 'TASK', task: { id: 't4', name: 'Concealed wiring, first floor' }, milestone: { id: 'm2', name: 'Electrical, plumbing' } } },
+  { id: 'i2', project_id: 'p1', item_type: 'MILESTONE', name: 'Civil work complete', description: null, planned_date: null, deadline: '2026-09-30', responsible: { kind: 'VENDOR', vendor: { id: 'v3', name: 'BuildRight', archived: false }, label: 'BuildRight' },
+    status: 'DONE', last_update_on: '2026-09-28', done_on: '2026-09-28', archived: false, flags: [], latest_note: null, after_project_completion: false,
+    converted_to: { kind: 'MILESTONE', task: null, milestone: { id: 'm1', name: 'Civil works' } } },
+];
+const timeline = { project: { id: 'p1', name: 'Lake House', archived: false }, read_only: true, items: earlierRecords, archived_items: [], delays: [], coordination_issues: [] };
 const finance = {
   project: { id: 'p1', name: 'Lake House', client_name: 'Mehta Family', archived: false }, quotation: null, approvals: [], purchase_orders: [], current_po: null, current_po_text: null,
   receipts: [], summary: { approved_amount: null, approved_revision_number: null, verified_receipts: '0.00', outstanding: null, overpaid: null, basis_text: null, not_available_reason: 'Not available: no approved amount', counted_receipt_ids: [] },
@@ -66,6 +109,7 @@ function answer(path: string, role: Role, signedIn: boolean): [number, unknown] 
     '/api/projects': [projectRow],
     '/api/projects/p1': projectDetail,
     '/api/projects/p1/timeline': timeline,
+    '/api/projects/p1/board': projectBoard,
     '/api/projects/p1/client-finance': finance,
     '/api/projects/p1/documents': [],
     '/api/vendors/v1/documents': [],
@@ -95,13 +139,15 @@ export const SIGNED_IN_PAGES: { name: string; hash: string; ready: string | RegE
   { name: 'vendor import', hash: '/vendors/import', ready: 'Import vendors' },
   { name: 'import history', hash: '/vendor-imports', ready: 'Import history' },
   { name: 'projects', hash: '/projects', ready: 'Projects' },
-  { name: 'project overview', hash: '/projects/p1', ready: 'Lake House' },
+  // VM-002-FR-018: the project opens on the Board; the List and timeline view replaces the Timeline tab (SET-28, SET-29).
+  { name: 'project board', hash: '/projects/p1', ready: 'Lake House' },
+  { name: 'project list and timeline', hash: '/projects/p1?tab=board&view=list', ready: 'Lake House' },
+  { name: 'project overview', hash: '/projects/p1?tab=overview', ready: 'Lake House' },
   { name: 'project sections', hash: '/projects/p1?tab=sections', ready: 'Lake House' },
   { name: 'project vendors', hash: '/projects/p1?tab=vendors', ready: 'Lake House' },
   { name: 'project schedules', hash: '/projects/p1?tab=schedules', ready: 'Lake House' },
   { name: 'project client finance', hash: '/projects/p1?tab=finance', ready: 'Lake House' },
   { name: 'project documents', hash: '/projects/p1?tab=documents', ready: 'Lake House' },
-  { name: 'project timeline', hash: '/projects/p1?tab=timeline', ready: 'Lake House' },
   { name: 'project history', hash: '/projects/p1?tab=history', ready: 'Lake House' },
   { name: 'staff', hash: '/staff', ready: 'Staff' },
   { name: 'profile', hash: '/profile', ready: 'Profile' },

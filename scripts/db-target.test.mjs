@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALLOWED_TEST_SERVERS } from '../api/tests/test-db-guard';
 import {
   TEST_SERVERS,
+  checkHeldMigrations,
   checkMigrateTarget,
   checkSeedTarget,
   confirmationMatches,
@@ -174,5 +175,27 @@ describe('confirmationMatches', () => {
     undefined,
   ])('refuses %s', (answer) => {
     expect(confirmationMatches(answer, target)).toBe(false);
+  });
+});
+
+// VM-002: a held migration never reaches the development database through npm run dev.
+describe('checkHeldMigrations', () => {
+  const held = ['20261203120000_milestones_tasks', '20261203120100_legacy_timeline_to_milestones'];
+
+  it('refuses while a held migration folder is present, naming it', () => {
+    expect(() => checkHeldMigrations(['20261202120200_history_invitation_target', '20261203120000_milestones_tasks'], held)).toThrow(
+      /Refusing to migrate: 20261203120000_milestones_tasks is held for Product Owner approval/,
+    );
+  });
+
+  it('allows migrating when no held migration is present', () => {
+    expect(() => checkHeldMigrations(['20261202120200_history_invitation_target'], held)).not.toThrow();
+    expect(() => checkHeldMigrations(['20261203120000_milestones_tasks'], [])).not.toThrow();
+  });
+
+  // The Product Owner released both VM-002 migrations on 2026-12-03 (specs/002-timelines-delays/dev-migration-plan.md).
+  it('holds nothing once the Product Owner has released the VM-002 migrations', async () => {
+    const { default: file } = await import('./held-migrations.json', { with: { type: 'json' } });
+    expect(file.held).toEqual([]);
   });
 });

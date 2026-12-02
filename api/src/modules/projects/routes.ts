@@ -269,6 +269,8 @@ projectRouter.get(
         schedules: {
           where: { archived: false },
           orderBy: [{ workDate: 'asc' }, { startTime: 'asc' }],
+          // VM-002 FR-039, FR-041: the milestone each schedule is for (null on legacy unmatched schedules).
+          include: { milestone: { select: { id: true, name: true } } },
         },
       },
     });
@@ -354,6 +356,7 @@ projectRouter.get(
         return {
           id: schedule.id,
           vendor_id: schedule.vendorId,
+          milestone: schedule.milestone,
           task: schedule.task,
           work_date: workDate,
           start_time: schedule.startTime,

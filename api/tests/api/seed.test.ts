@@ -106,6 +106,22 @@ describe('seed (US8)', () => {
     expect(delayedDetail.upcoming.length).toBeGreaterThan(0);
     expect(delayedDetail.after_completion_count).toBeGreaterThan(0);
 
+    // VM-002 T034: sample milestones and tasks with derived status, an overdue milestone with several vendors, standalone
+    // tasks, a milestone schedule and task-status history.
+    const lakeHouse = projects.find((row) => row.name === 'Lake House')!;
+    const board = (await client.get(`/api/projects/${lakeHouse.id}/board`)).body as {
+      milestones: { name: string; status: string; overdue_days: number | null; vendors: unknown[]; target_date: string | null; tasks: unknown[] }[];
+      standalone_tasks: unknown[];
+      progress: { total: number; done: number };
+    };
+    expect(new Set(board.milestones.map((row) => row.status))).toEqual(new Set(['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED']));
+    expect(board.milestones.some((row) => row.overdue_days !== null && row.vendors.length > 1)).toBe(true);
+    expect(board.milestones.some((row) => row.target_date === null && row.tasks.length === 0)).toBe(true);
+    expect(board.standalone_tasks.length).toBeGreaterThanOrEqual(1);
+    expect(board.progress.done).toBeGreaterThan(0);
+    expect(await prisma.workSchedule.count({ where: { milestoneId: { not: null } } })).toBeGreaterThanOrEqual(1);
+    expect(await prisma.taskStatusChange.count({ where: { source: 'STAFF' } })).toBeGreaterThan(0);
+
     // A staff edit between runs is kept, and the second run adds nothing to any table.
     const edited = await prisma.vendor.update({ where: { id: vendors[0].id }, data: { name: 'Renamed By Staff' } });
     const counts = await everyCount();

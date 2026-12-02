@@ -35,6 +35,63 @@ const project = {
   past_links: [], schedules: [], sections: [], removed_sections: [], sections_version: 'v1',
 };
 
+// VM-002 T037: the content of the approved mock-ups A to G (SET-29, SET-30), for the side-by-side review.
+const ravi = { id: 'u4', name: 'Ravi K' };
+const ref = (id: string, name: string) => ({ id, name, archived: false });
+const bTask = (id: string, name: string, status: string, milestoneId: string | null, vendors: ReturnType<typeof ref>[] = []) => ({
+  id, name, status, project_id: 'p1', milestone_id: milestoneId, description: null, archived: false,
+  responsible: milestoneId ? { kind: vendors.length > 0 ? 'VENDORS' : 'FIRM_TEAM', vendors } : { kind: 'FIRM_TEAM', vendors: [] }, created_at: t, updated_at: t,
+});
+const bMilestone = (input: Record<string, unknown>) => ({
+  project_id: 'p1', description: null, target_date: null, status: 'NOT_STARTED', overdue_days: null, responsible_kind: 'NONE', vendors: [], progress: { done: 0, total: 0, percent: 0 },
+  archived: false, legacy_timeline_item_id: null, tasks: [], created_at: t, created_by: asha, updated_at: t, updated_by: asha, ...input,
+});
+const buildRight = [ref('v9', 'BuildRight')];
+const electricalVendors = [ref('v3', 'Sri Electricals'), ref('v4', 'AquaFix Plumbing')];
+const kitchenVendors = [ref('v2', 'Modular Works')];
+const board = {
+  project: { id: 'p1', name: project.name, status: 'ACTIVE', archived: false, expected_completion_date: '2026-12-20' },
+  today: '2026-12-02',
+  progress: { done: 10, total: 20, percent: 50 },
+  summary: { milestones_total: 5, milestones_completed: 1, overdue_milestones: 1, tasks_total: 20, tasks_done: 10 },
+  milestones: [
+    bMilestone({ id: 'm1', name: 'Civil works', target_date: '2026-09-30', status: 'COMPLETED', responsible_kind: 'VENDORS', vendors: buildRight, progress: { done: 6, total: 6, percent: 100 },
+      tasks: ['Site survey', 'Demolition and debris removal', 'Masonry', 'Plastering', 'Flooring base', 'Waterproofing'].map((name, index) => bTask(`c${index}`, name, 'DONE', 'm1', buildRight)) }),
+    bMilestone({ id: 'm2', name: 'Electrical, plumbing', target_date: '2026-11-20', status: 'IN_PROGRESS', overdue_days: 12, responsible_kind: 'VENDORS', vendors: electricalVendors, progress: { done: 3, total: 5, percent: 60 },
+      tasks: [
+        bTask('e1', 'Fix bathroom fittings', 'NOT_STARTED', 'm2', electricalVendors), bTask('e2', 'Concealed wiring, first floor', 'IN_PROGRESS', 'm2', electricalVendors),
+        bTask('e3', 'Ground floor wiring', 'DONE', 'm2', electricalVendors), bTask('e4', 'Plumbing lines', 'DONE', 'm2', electricalVendors), bTask('e5', 'Pressure test', 'DONE', 'm2', electricalVendors),
+      ] }),
+    bMilestone({ id: 'm3', name: 'Modular kitchen', target_date: '2026-12-15', responsible_kind: 'VENDORS', vendors: kitchenVendors, progress: { done: 0, total: 4, percent: 0 },
+      tasks: ['Kitchen measurements', 'Cabinet manufacture', 'Countertop template', 'Install cabinets'].map((name, index) => bTask(`k${index}`, name, 'NOT_STARTED', 'm3', kitchenVendors)) }),
+    bMilestone({ id: 'm4', name: 'Painting and finishing', target_date: '2027-01-10', responsible_kind: 'FIRM_TEAM', progress: { done: 0, total: 3, percent: 0 },
+      tasks: ['Wall putty', 'Primer coat', 'Final coat'].map((name, index) => bTask(`p${index}`, name, 'NOT_STARTED', 'm4')) }),
+    bMilestone({ id: 'm5', name: 'Handover' }),
+  ],
+  archived_milestones: [bMilestone({ id: 'm6', name: 'Site office setup', target_date: '2026-07-15', status: 'COMPLETED', archived: true, responsible_kind: 'FIRM_TEAM' })],
+  standalone_tasks: [bTask('s1', 'Arrange site cleaning', 'NOT_STARTED', null), bTask('s2', 'Confirm utility access', 'DONE', null)],
+  archived_tasks: [],
+  recent_changes: [{ id: 'rc1', task: { id: 'e2', name: 'Concealed wiring, first floor' }, old_status: 'NOT_STARTED', new_status: 'IN_PROGRESS', created_at: t, created_by: ravi }],
+  delays: [{ id: 'dl1', project_id: 'p1', reason: 'Conduit delivery late', level: 'MILESTONE', task: null, milestone: { id: 'm2', name: 'Electrical, plumbing' }, earlier_record: null, created_at: t, created_by: { id: 'u2', name: 'Anita Rao' } }],
+  coordination_issues: [],
+};
+const earlier = (id: string, type: string, name: string, deadline: string, responsible: string, status: string, updated: string | null, note: string | null, converted: unknown) => ({
+  id, project_id: 'p1', item_type: type, name, description: null, planned_date: null, deadline, responsible: { kind: 'VENDOR', vendor: null, label: responsible },
+  status, last_update_on: updated, done_on: status === 'DONE' ? updated : null, archived: false, flags: [], latest_note: note, after_project_completion: false, converted_to: converted,
+});
+const asTask = (taskId: string, task: string, milestoneId: string, milestone: string) => ({ kind: 'TASK', task: { id: taskId, name: task }, milestone: { id: milestoneId, name: milestone } });
+const timeline = {
+  project: { id: 'p1', name: project.name, archived: false }, read_only: true, delays: [], coordination_issues: [], archived_items: [],
+  items: [
+    earlier('i1', 'ACTIVITY', 'Demolition and debris removal', '2026-07-20', 'BuildRight', 'DONE', '2026-07-19', null, asTask('c1', 'Demolition and debris removal', 'm1', 'Civil works')),
+    earlier('i2', 'MILESTONE', 'Civil work complete', '2026-09-30', 'BuildRight', 'DONE', '2026-09-28', null, { kind: 'MILESTONE', task: null, milestone: { id: 'm1', name: 'Civil works' } }),
+    earlier('i3', 'ACTIVITY', 'Ground floor wiring', '2026-10-15', 'Sri Electricals', 'DONE', '2026-10-14', null, asTask('e3', 'Ground floor wiring', 'm2', 'Electrical, plumbing')),
+    earlier('i4', 'ACTIVITY', 'Concealed wiring, first floor', '2026-11-18', 'Sri Electricals', 'IN_PROGRESS', '2026-11-17', 'Waiting for conduit', asTask('e2', 'Concealed wiring, first floor', 'm2', 'Electrical, plumbing')),
+    earlier('i5', 'ACTIVITY', 'Plumbing lines', '2026-11-20', 'AquaFix Plumbing', 'DONE', '2026-11-21', null, asTask('e4', 'Plumbing lines', 'm2', 'Electrical, plumbing')),
+    earlier('i6', 'ACTIVITY', 'Kitchen measurements', '2026-11-25', 'Modular Works', 'NOT_STARTED', null, null, asTask('k0', 'Kitchen measurements', 'm3', 'Modular kitchen')),
+  ],
+};
+
 const receipt = (id: string, amount: string, state: string, on: string) => ({
   id, receipt_type: 'STAGE_PAYMENT', amount, received_on: on, payment_method: 'BANK_TRANSFER', reference: null, note: null, state, entry_status: state,
   recorded_under: 'FEATURE_006', counted: state === 'VERIFIED', link: null, decision: null, reversal: null, attachments: [], created_at: t,
@@ -88,7 +145,8 @@ const routes: Record<string, unknown> = {
   },
   '/api/projects': projects,
   '/api/projects/p1': project,
-  '/api/projects/p1/timeline': { project: { id: 'p1', name: project.name, archived: false }, items: [], archived_items: [], delays: [], coordination_issues: [] },
+  '/api/projects/p1/timeline': timeline,
+  '/api/projects/p1/board': board,
   '/api/projects/p1/client-finance': finance,
   '/api/projects/p1/documents': documents,
   '/api/staff': staff,
@@ -109,7 +167,7 @@ export async function stubPocApi(page: Page, signedIn = true) {
 }
 
 // Each POC screenshot and the page that must match it (VM-005 spec, Page coverage).
-export const POC_PAGES: { shot: string; name: string; hash: string; ready: string | RegExp; signedIn?: boolean; focus?: string }[] = [
+export const POC_PAGES: { shot: string; name: string; hash: string; ready: string | RegExp; signedIn?: boolean; focus?: string; click?: string }[] = [
   { shot: '122618', name: 'sign-in', hash: '/vendors', ready: 'Sign in', signedIn: false },
   { shot: '122654', name: 'staff', hash: '/staff', ready: 'Staff' },
   { shot: '122724', name: 'dashboard', hash: '/dashboard', ready: /^Good (morning|afternoon|evening), Asha$/ },
@@ -121,4 +179,10 @@ export const POC_PAGES: { shot: string; name: string; hash: string; ready: strin
   // No screenshot: compared with the approved mock-up boards (T026) instead.
   { shot: 'board2', name: 'vendor-detail', hash: '/vendors/v1', ready: 'Sri Tiles' },
   { shot: 'board3', name: 'profile', hash: '/profile', ready: 'Profile' },
+  // VM-002 T037: compared with the approved VM-002 mock-ups (T035, SET-29, SET-30). At 390 px, opening the card's tasks
+  // scrolls its column into view, as mock-up G shows.
+  { shot: 'vm002-E', name: 'board-tasks-open', hash: '/projects/p1', ready: 'Lakeside villa, Whitefield', click: '5 tasks' },
+  { shot: 'vm002-G', name: 'board-in-progress', hash: '/projects/p1', ready: 'Lakeside villa, Whitefield', click: '5 tasks', focus: '.column-in-progress' },
+  { shot: 'vm002-A', name: 'list-and-timeline', hash: '/projects/p1?tab=board&view=list', ready: 'Lakeside villa, Whitefield' },
+  { shot: 'vm002-B', name: 'earlier-records-open', hash: '/projects/p1?tab=board&view=list', ready: 'Lakeside villa, Whitefield', click: 'Earlier timeline records (6)', focus: '.earlier-records' },
 ];

@@ -1,0 +1,4 @@
+{
+  "reason": "Migrations listed here reach the development database only after the Product Owner approves it; npm run dev refuses to start while one is present. The VM-002 migrations were released on 2026-12-03 after their rehearsal (specs/002-timelines-delays/migration-report.md, dev-migration-plan.md).",
+  "held": []
+}
