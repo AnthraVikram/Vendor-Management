@@ -4,6 +4,7 @@ import { HistoryPanel } from './history-panel';
 import { ImportCounts } from '../badges';
 import { formatDateTime } from '../time';
 import { Skeleton } from '../ui/skeleton';
+import { LoadFailure } from '../ui/load-failure';
 
 interface Run {
   id: string;
@@ -39,11 +40,13 @@ export function VendorImports({ runId }: { runId?: string }) {
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [error, setError] = useState('');
 
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     api<Run[]>('/api/vendor-imports')
       .then(setRuns)
       .catch((caught: Error) => setError(caught.message));
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     setDetail(null);
@@ -51,21 +54,19 @@ export function VendorImports({ runId }: { runId?: string }) {
     api<RunDetail>(`/api/vendor-imports/${openRunId}`)
       .then(setDetail)
       .catch((caught: Error) => setError(caught.message));
-  }, [openRunId]);
+  }, [openRunId, attempt]);
 
   return (
     <section className="grid">
       <header className="page-header">
         <div className="page-title">
-          <p className="eyebrow">Directory</p>
           <h1>Import history</h1>
-          <p className="page-subtitle">Every confirmed import, who ran it, and what happened to each row.</p>
         </div>
         <div className="page-actions">
           <a className="button secondary" href="#/vendors/import">Import vendors</a>
         </div>
       </header>
-      {error ? <p className="error form-error" role="alert">{error}</p> : null}
+      {error ? <LoadFailure message={error} onRetry={() => { setError(''); setAttempt((count) => count + 1); }} /> : null}
       {!runs && !error ? <Skeleton label="Loading import history" /> : null}
       {runs && runs.length === 0 ? <p className="empty">No imports yet.</p> : null}
       {runs && runs.length > 0 ? (

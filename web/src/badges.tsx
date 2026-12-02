@@ -1,4 +1,32 @@
-// Display-only status badges. They show the same values the pages showed before, as readable words.
+// Display-only status pills. They show the same values the pages showed before, as readable words.
+
+// VM-005-FR-003: one fixed map from status to treatment, covering the VM-001/002/004 table, the VM-001 account and
+// invitation table and the VM-006 financial table. The owning module supplies the text; the pill adds no state.
+export type Tone = 'neutral' | 'underway' | 'complete' | 'late' | 'refused';
+const BY_TONE: Record<Tone, string[]> = {
+  neutral: ['NOT_STARTED', 'PLANNED', 'ON_HOLD', 'NO_MILESTONES', 'NO_ACTIVITIES', 'ARCHIVED', 'PENDING', 'REPLACED', 'REVOKED', 'DRAFT', 'WITHDRAWN', 'CANCELLED', 'REVERSED', 'SUPERSEDED'],
+  underway: ['IN_PROGRESS', 'ACTIVE', 'ONGOING', 'ACCEPTED', 'AWAITING_VERIFICATION', 'SUBMITTED', 'UNDER_REVIEW'],
+  complete: ['DONE', 'COMPLETED', 'VERIFIED', 'APPROVED'],
+  late: ['OVERDUE', 'DELAYED', 'EXPIRED', 'REQUIRES_CONTACT_CORRECTION', 'PASSWORD_CHANGE_REQUIRED'],
+  refused: ['REJECTED', 'ERROR'],
+};
+export const STATUS_TONES: Record<string, Tone> = Object.fromEntries(
+  (Object.entries(BY_TONE) as [Tone, string[]][]).flatMap(([tone, statuses]) => statuses.map((status) => [status, tone])),
+);
+
+export function toneOf(status: string): Tone {
+  return STATUS_TONES[status] ?? 'neutral';
+}
+
+// `context` is read before the text by screen readers only, to tell kinds apart where two can read alike.
+export function StatusPill({ status, label, context, className = '' }: { status: string; label: string; context?: string; className?: string }) {
+  return (
+    <span className={`status-badge tone-${toneOf(status)}${className ? ` ${className}` : ''}`}>
+      {context ? <span className="visually-hidden">{context}: </span> : null}
+      {label}
+    </span>
+  );
+}
 
 const PROJECT_STATUS: Record<string, string> = { PLANNED: 'Planned', ACTIVE: 'Active', ON_HOLD: 'On hold', COMPLETED: 'Completed' };
 const AVAILABILITY: Record<string, string> = { AVAILABLE: 'Available', LIMITED: 'Limited', UNAVAILABLE: 'Unavailable' };
@@ -12,7 +40,7 @@ export function projectStatusName(status: string): string {
 }
 
 export function ProjectStatusBadge({ status }: { status: string }) {
-  return <span className={`status-badge status-${tone(status)}`}>{projectStatusName(status)}</span>;
+  return <StatusPill status={status} label={projectStatusName(status)} />;
 }
 
 export function AvailabilityBadge({ availability }: { availability: string | null }) {
@@ -42,24 +70,14 @@ const ASSIGNMENT_STATUS: Record<string, string> = {
 // Worked out from the vendor's timeline items (Feature 004 FR-010). The hidden prefix tells it apart from the
 // project's own status badge for screen readers, since both can read "Completed".
 export function AssignmentStatusBadge({ status }: { status: string }) {
-  return (
-    <span className={`status-badge assignment-${tone(status)}`}>
-      <span className="visually-hidden">Assignment status: </span>
-      {ASSIGNMENT_STATUS[status] ?? status}
-    </span>
-  );
+  return <StatusPill status={status} label={ASSIGNMENT_STATUS[status] ?? status} context="Assignment status" className={`assignment-${tone(status)}`} />;
 }
 
 const HEALTH: Record<string, string> = { COMPLETED: 'Completed', DELAYED: 'Delayed', ONGOING: 'Ongoing' };
 
 // Project health (Feature 004 FR-017): about the project as a whole, separate from the status staff choose.
 export function HealthBadge({ health }: { health: string }) {
-  return (
-    <span className={`status-badge health-${tone(health)}`}>
-      <span className="visually-hidden">Health: </span>
-      {HEALTH[health] ?? health}
-    </span>
-  );
+  return <StatusPill status={health} label={HEALTH[health] ?? health} context="Health" />;
 }
 
 // Done items out of all non-archived items (FR-016). The text carries the meaning; the bar only repeats it.
@@ -75,5 +93,5 @@ export function ProgressMeter({ progress }: { progress: { done: number; total: n
 }
 
 export function ArchivedBadge() {
-  return <span className="status-badge status-archived">Archived</span>;
+  return <StatusPill status="ARCHIVED" label="Archived" className="status-archived" />;
 }

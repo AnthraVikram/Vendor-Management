@@ -1,9 +1,10 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client';
-import { ArchivedBadge } from '../badges';
+import { ArchivedBadge, StatusPill } from '../badges';
 import { notify } from '../notify';
 import { formatDate, formatDateTime } from '../time';
 import { Skeleton } from '../ui/skeleton';
+import { LoadFailure } from '../ui/load-failure';
 
 type ResponsibleKind = 'NONE' | 'VENDOR' | 'FIRM_TEAM';
 type Status = 'NOT_STARTED' | 'IN_PROGRESS' | 'DONE';
@@ -414,11 +415,12 @@ function ItemHistory({ id, itemId, version }: { id: string; itemId: string; vers
   const [detail, setDetail] = useState<ItemDetail | null>(null);
   const [error, setError] = useState('');
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     api<ItemDetail>(`/api/timeline-items/${itemId}`).then(setDetail).catch((caught: Error) => setError(caught.message));
-  }, [itemId, version]);
+  }, [itemId, version, attempt]);
 
-  if (!detail) return error ? <p id={id} className="error">{error}</p> : <div id={id}><Skeleton label="Loading history" rows={2} /></div>;
+  if (!detail) return error ? <div id={id}><LoadFailure message={error} onRetry={() => { setError(''); setAttempt((count) => count + 1); }} /></div> : <div id={id}><Skeleton label="Loading history" rows={2} /></div>;
   return (
     <div id={id} className="grid history item-history">
       <div className="item-history-group">
@@ -531,7 +533,7 @@ function ItemCard({
           <h3>{item.name}</h3>
         </div>
         <div className="item-badges">
-          <span className={`status-badge ${statusClass[item.status]}`}>{statusLabel[item.status]}</span>
+          <StatusPill status={item.status} label={statusLabel[item.status]} />
           {item.archived ? <ArchivedBadge /> : null}
         </div>
       </div>
@@ -611,6 +613,7 @@ export function ProjectTimeline({
   const [error, setError] = useState('');
 
   function load() {
+    setError('');
     api<TimelineData>(`/api/projects/${projectId}/timeline`)
       .then((row) => {
         setTimeline(row);
@@ -624,7 +627,7 @@ export function ProjectTimeline({
     load();
   }, [projectId, outerVersion]);
 
-  if (!timeline) return error ? <p className="error">{error}</p> : <Skeleton label="Loading timeline" />;
+  if (!timeline) return error ? <LoadFailure message={error} onRetry={load} /> : <Skeleton label="Loading timeline" />;
   const readOnly = timeline.project.archived;
   const activeVendors = linkedVendors.filter((vendor) => !vendor.archived);
   const card = (item: ItemSummary) => (

@@ -1,6 +1,6 @@
 # Operations guide (draft)
 
-**Status**: draft, started with VM-001 (task T042). The full operations guide (deploy, backup, restore, rollback, access removal) is written at handover (roadmap stage 14). Nothing here adds a rule: every step below restates the approved decisions DEC-24 to DEC-27 and SET-20 (`specs/baseline/decisions.md`, VM-001 spec section 15.1).
+**Status**: draft, started with VM-001 (task T042). The full operations guide (deploy, backup, restore, rollback, access removal) is written at handover (roadmap stage 14). Nothing here adds a rule: every step below restates the approved decisions DEC-24 to DEC-27 and SET-20 (`specs/decisions.md`, VM-001 spec section 15.1).
 
 ## Emergency Administrator recovery
 

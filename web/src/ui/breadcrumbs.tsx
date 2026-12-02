@@ -5,7 +5,7 @@ export function Breadcrumbs({ trail }: { trail: { label: string; href?: string }
       <ol>
         {trail.map((part, index) => (
           <li key={part.label}>
-            {index > 0 ? <span className="crumb-separator" aria-hidden="true">/</span> : null}
+            {index > 0 ? <span className="crumb-separator" aria-hidden="true">›</span> : null}
             {index < trail.length - 1 && part.href ? <a href={part.href}>{part.label}</a> : <span aria-current="page">{part.label}</span>}
           </li>
         ))}

@@ -1,10 +1,12 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { StatusPill } from '../badges';
 import { ApiError, api } from '../api/client';
 import { formatDate } from '../time';
 import { HistoryPanel } from './history-panel';
 import { Avatar } from '../ui/avatar';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Skeleton } from '../ui/skeleton';
+import { LoadFailure } from '../ui/load-failure';
 
 // VM-001 US-05: Administrator-only staff management. New staff join by invitation only (SET-21); names are changed
 // only by their owners (SET-24); contacts are corrected by code to the new contact (DEC-24(b)).
@@ -123,12 +125,35 @@ export function StaffPage({ currentUserId }: { currentUserId: string }) {
     <section className="grid staff-page">
       <header className="page-header">
         <div className="page-title">
-          <p className="eyebrow">Administration</p>
           <h1>Staff</h1>
           <p className="page-subtitle">The server refuses this page's actions for anyone who is not an administrator.</p>
         </div>
       </header>
 
+      {/* Outcomes of the actions below, announced to screen readers. */}
+      <div aria-live="polite">{notice ? <p className="success-message" role="status">{notice}</p> : null}</div>
+      {error && !list ? <LoadFailure message={error} onRetry={() => { setError(''); load(); }} /> : error ? <p className="error form-error" role="alert">{error}</p> : null}
+
+      {!list && !error ? <Skeleton label="Loading staff" rows={3} /> : null}
+
+      {/* Screenshot 122654: the people in one wide card, with a side column beside it (SET-26). */}
+      <div className="staff-layout">
+      <div className="staff-main">
+      {list ? (
+        <section className="card section" aria-labelledby="staff-accounts-heading">
+          <div className="panel-heading">
+            <h2 id="staff-accounts-heading">Accounts</h2>
+            <p className="meta">{active} active · {accounts.length - active} revoked</p>
+          </div>
+          <div className="staff-list">
+            {accounts.map((person) => (
+              <StaffRow key={person.id} person={person} own={person.id === currentUserId} update={update} post={post} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+      </div>
+      <div className="staff-side">
       <form className="card form-2col" onSubmit={invite} aria-label="Invite a staff member">
         <h2 className="span-2">Invite a staff member</h2>
         <label>
@@ -156,14 +181,8 @@ export function StaffPage({ currentUserId }: { currentUserId: string }) {
         </div>
       </form>
 
-      {/* Outcomes of the actions below, announced to screen readers. */}
-      <div aria-live="polite">{notice ? <p className="success-message" role="status">{notice}</p> : null}</div>
-      {error ? <p className="error form-error" role="alert">{error}</p> : null}
-
-      {!list && !error ? <Skeleton label="Loading staff" rows={3} /> : null}
-
       {list && attention.length > 0 ? (
-        <div className="section" aria-label="Needs attention">
+        <div className="card section" aria-label="Needs attention">
           <div className="section-heading">
             <div>
               <h2>Needs attention</h2>
@@ -182,7 +201,7 @@ export function StaffPage({ currentUserId }: { currentUserId: string }) {
       ) : null}
 
       {list ? (
-        <div className="section">
+        <div className="card section">
           <div className="section-heading">
             <div>
               <h2>Invitations</h2>
@@ -194,7 +213,7 @@ export function StaffPage({ currentUserId }: { currentUserId: string }) {
             {list.invitations.map((invitation) => (
               <li key={invitation.id} className="invitation-row">
                 <strong>{invitation.contact_value}</strong> · {ROLE_LABELS[invitation.role] ?? invitation.role} ·{' '}
-                <span className={`status-badge invitation-${invitation.status.toLowerCase()}`}>{INVITATION_LABELS[invitation.status]}</span>
+                <StatusPill status={invitation.status} label={INVITATION_LABELS[invitation.status]} />
                 {invitation.status === 'PENDING' ? <span className="meta"> · expires {formatDate(invitation.expires_at)}</span> : null}
                 {invitation.status === 'PENDING' || invitation.status === 'EXPIRED' ? (
                   <button
@@ -218,22 +237,8 @@ export function StaffPage({ currentUserId }: { currentUserId: string }) {
         </div>
       ) : null}
 
-      {list ? (
-        <div className="section">
-          <div className="section-heading">
-            <div>
-              <h2>Accounts</h2>
-              <span className="count-badge">{accounts.length}</span>
-            </div>
-            <p>{active} active · {accounts.length - active} revoked</p>
-          </div>
-          <div className="staff-list">
-            {accounts.map((person) => (
-              <StaffRow key={person.id} person={person} own={person.id === currentUserId} update={update} post={post} />
-            ))}
-          </div>
-        </div>
-      ) : null}
+      </div>
+      </div>
 
       <ConfirmDialog
         open={revoking !== null}
@@ -296,7 +301,7 @@ function StaffRow({ person, own, update, post }: { person: Account; own: boolean
     person.phone ? `${person.phone}${person.phone_verified ? '' : ' (not verified)'}` : null,
   ].filter(Boolean);
   return (
-    <article className={`card staff-card${person.revoked ? ' is-revoked' : ''}`}>
+    <article className={`staff-card${person.revoked ? ' is-revoked' : ''}`}>
       <div className="staff-head">
         <Avatar name={person.name} pictureUrl={person.has_picture ? `/api/auth/picture/${person.id}` : null} />
         <div className="staff-who">
@@ -305,17 +310,15 @@ function StaffRow({ person, own, update, post }: { person: Account; own: boolean
         </div>
         <div className="staff-badges">
           <span className="role-badge">Role: {roleLabel}</span>
-          <span className={`status-badge ${person.revoked ? 'status-revoked' : 'status-active'}`}>{person.revoked ? 'Revoked' : 'Active'}</span>
+          <StatusPill status={person.revoked ? 'REVOKED' : 'ACTIVE'} label={person.revoked ? 'Revoked' : 'Active'} />
           {person.marks.map((mark) => (
-            <span key={mark} className="status-badge status-mark">{MARK_LABELS[mark]}</span>
+            <StatusPill key={mark} status={mark} label={MARK_LABELS[mark]} className="status-mark" />
           ))}
         </div>
-      </div>
-      <div className="staff-manage">
         {!own ? (
-          <form className="inline-form" onSubmit={saveRole}>
+          <form className="inline-form staff-role" onSubmit={saveRole}>
             <label>
-              Role
+              <span className="visually-hidden">Role</span>
               <select aria-label={`Role for ${person.name}`} value={role} onChange={(event) => setRole(event.target.value)}>
                 <option value="ADMINISTRATOR">Administrator</option>
                 <option value="OFFICE_TEAM">Office Team</option>
@@ -325,6 +328,10 @@ function StaffRow({ person, own, update, post }: { person: Account; own: boolean
             <button type="submit" className="secondary">Save role</button>
           </form>
         ) : null}
+      </div>
+      <details className="staff-more">
+      <summary>Manage {person.name}</summary>
+      <div className="staff-manage">
         {!own && !person.revoked ? (
           <form className="inline-form" onSubmit={setPassword}>
             <label>
@@ -384,6 +391,7 @@ function StaffRow({ person, own, update, post }: { person: Account; own: boolean
           </button>
         </div>
       ) : null}
+      </details>
     </article>
   );
 }

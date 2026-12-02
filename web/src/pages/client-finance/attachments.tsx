@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { StatusPill } from '../../badges';
 import { api, ApiError } from '../../api/client';
 import { formatDateTime } from '../../time';
 import type { Attachment } from './types';
@@ -80,7 +81,7 @@ export function Attachments({
           {current.map((attachment) => (
             <li key={attachment.id}>
               <a href={`/api/documents/${attachment.document.id}/file`}>{attachment.document.title}</a>
-              {attachment.document.archived ? <span className="status-badge"> Archived</span> : null}
+              {attachment.document.archived ? <StatusPill status="ARCHIVED" label="Archived" /> : null}
               {attachment.superseded_by ? <span className="meta"> · Superseded by {attachment.superseded_by.document.title}</span> : null}
               {attachment.supersede_reason ? <span className="meta"> · Correction: {attachment.supersede_reason}</span> : null}
               <span className="meta"> · {attachment.created_by.name} · {formatDateTime(attachment.created_at)}</span>

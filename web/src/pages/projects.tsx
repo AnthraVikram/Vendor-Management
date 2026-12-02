@@ -7,6 +7,7 @@ import { countHeader, ViewSwitch } from '../ui/list-controls';
 import { formatDate } from '../time';
 import { Skeleton } from '../ui/skeleton';
 import { useUnsavedGuard } from '../ui/unsaved-guard';
+import { LoadFailure } from '../ui/load-failure';
 
 interface Project {
   id: string;
@@ -171,9 +172,7 @@ export function Projects({
     <section className="grid">
       <header className="page-header">
         <div className="page-title">
-          <p className="eyebrow">Work</p>
           <h1>Projects</h1>
-          <p className="page-subtitle">Every project with its dates, progress and health. Open one for vendors, schedules, advances, and documents.</p>
         </div>
         <div className="page-actions">
           <button type="button" onClick={() => setFormOpen(true)} aria-expanded={formOpen} aria-controls="add-project-form">Add project</button>
@@ -189,42 +188,39 @@ export function Projects({
           Showing projects in progress only. <a href="#/projects">Show all projects</a>
         </p>
       ) : null}
-      <form className="card filter-bar" onSubmit={filter} aria-label="Project filters">
-        <label className="search">
-          Search projects
-          <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Name, client or site" />
-        </label>
-        <div className="form-actions">
-          <label className="check">
-            <input type="checkbox" checked={hasOverdue} onChange={(event) => setHasOverdue(event.target.checked)} />
-            <span>Has overdue items</span>
+      {/* Screenshot 122809: search beside filter chips on one row, then the list in one card (SET-26). */}
+      <div className="filter-row">
+        <form className="filter-form" onSubmit={filter} aria-label="Project filters">
+          <label className="search">
+            <span className="visually-hidden">Search projects</span>
+            <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search name, client or site" />
           </label>
-          <label className="check">
-            <input type="checkbox" checked={dueWithinWeek} onChange={(event) => setDueWithinWeek(event.target.checked)} />
-            <span>Has items due in the next 7 days</span>
-          </label>
-          <button type="submit">Apply filters</button>
-        </div>
-      </form>
-      {error ? <p className="error form-error" role="alert">{error}</p> : null}
-      <div className="section">
-        <div className="section-heading">
-          <div>
-            <h2>Project list</h2>
-            <span className="count-badge">{counts.total === 1 ? '1 project' : `${counts.total} projects`}</span>
-          </div>
-          <div className="list-controls">
+          {/* One row of chips; on phones it scrolls sideways inside itself (approved board 8). */}
+          <div className="chip-row">
             <ViewSwitch view={prefs.view} active={counts.active} archived={counts.archived} onChange={(view) => changePrefs({ view })} />
-            <label className="sort-select">
-              Sort by
-              <select value={prefs.sort} onChange={(event) => changePrefs({ sort: event.target.value })}>
-                {SORTS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
+            <label className={`filter-chip${hasOverdue ? ' is-selected' : ''}`}>
+              <input type="checkbox" checked={hasOverdue} onChange={(event) => setHasOverdue(event.target.checked)} />
+              <span>Has overdue items</span>
+            </label>
+            <label className={`filter-chip${dueWithinWeek ? ' is-selected' : ''}`}>
+              <input type="checkbox" checked={dueWithinWeek} onChange={(event) => setDueWithinWeek(event.target.checked)} />
+              <span>Has items due in the next 7 days</span>
             </label>
           </div>
-        </div>
+          <button type="submit" className="secondary">Apply filters</button>
+        </form>
+        <label className="sort-select">
+          <span>Sort by</span>
+          <select value={prefs.sort} onChange={(event) => changePrefs({ sort: event.target.value })}>
+            {SORTS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <span className="list-count">{counts.total === 1 ? '1 project' : `${counts.total} projects`}</span>
+      </div>
+      {error && !loaded ? <LoadFailure message={error} onRetry={() => { setError(''); load(); }} /> : error ? <p className="error form-error" role="alert">{error}</p> : null}
+      <div className="list-body">
         {prefs.view === 'archived' ? <p className="notice archived-note">Archived records are kept and can be restored.</p> : null}
         {!loaded ? (
           <Skeleton label="Loading projects" />
@@ -239,10 +235,10 @@ export function Projects({
                   <th>Status</th>
                   <th>Start date</th>
                   <th>Expected completion</th>
-                  <th>Vendors</th>
+                  <th className="count">Vendors</th>
                   <th>Progress</th>
                   <th>Health</th>
-                  <th>Overdue</th>
+                  <th className="count">Overdue</th>
                   <th>Next deadline</th>
                 </tr>
               </thead>
@@ -260,10 +256,10 @@ export function Projects({
                     </td>
                     <td data-label="Start date">{project.start_date ? formatDate(project.start_date) : <NotSet />}</td>
                     <td data-label="Expected completion">{project.expected_completion_date ? formatDate(project.expected_completion_date) : <NotSet />}</td>
-                    <td data-label="Vendors">{project.vendor_count === 1 ? '1 vendor' : `${project.vendor_count ?? 0} vendors`}</td>
+                    <td data-label="Vendors" className="count">{project.vendor_count === 1 ? '1 vendor' : `${project.vendor_count ?? 0} vendors`}</td>
                     <td data-label="Progress">{project.progress ? <ProgressMeter progress={project.progress} /> : null}</td>
                     <td data-label="Health">{project.health ? <HealthBadge health={project.health} /> : null}</td>
-                    <td data-label="Overdue">{project.overdue_count ? `${project.overdue_count} overdue` : <span className="muted">None</span>}</td>
+                    <td data-label="Overdue" className="count">{project.overdue_count ? `${project.overdue_count} overdue` : <span className="muted">None</span>}</td>
                     <td data-label="Next deadline">{project.next_deadline ? formatDate(project.next_deadline) : <span className="muted">None</span>}</td>
                   </tr>
                 ))}

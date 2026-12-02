@@ -169,6 +169,22 @@ describe('my profile (T027)', () => {
     ]);
   });
 
+  // VM-005 approved board 3 (SET-26): the profile page keeps a Change password control, using the same request as the menu.
+  it('changes the password from the Password card on the profile page', async () => {
+    const calls = respond({ 'POST /api/auth/password': { status: 200, body: { status: 'CHANGED' } } });
+    render(<ProfilePage me={me} onChanged={vi.fn()} />);
+    expect(screen.queryByLabelText('Current password')).toBeNull();
+    const open = screen.getByRole('button', { name: 'Change password' });
+    await userEvent.click(open);
+    expect(open).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.type(screen.getByLabelText('Current password'), 'old-password-1');
+    await userEvent.type(screen.getByLabelText('New password'), 'new-password-22');
+    const form = screen.getByLabelText('Current password').closest('form')!;
+    await userEvent.click(within(form).getByRole('button', { name: 'Change password' }));
+    expect(await screen.findByText('Password changed.')).toBeInTheDocument();
+    expect(calls).toEqual([{ url: '/api/auth/password', method: 'POST', body: { current_password: 'old-password-1', new_password: 'new-password-22' } }]);
+  });
+
   it('shows the default avatar without a picture, uploads one, and removes it', async () => {
     const withPicture: Me = { ...me, picture_url: '/api/auth/picture/u1' };
     const calls = respond({ 'PUT /api/auth/picture': { status: 200, body: withPicture }, 'DELETE /api/auth/picture': { status: 204, body: null } });
@@ -186,6 +202,10 @@ describe('my profile (T027)', () => {
     rerender(<ProfilePage me={withPicture} onChanged={onChanged} />);
     expect(screen.getByTestId('avatar-picture')).toHaveAttribute('src', '/api/auth/picture/u1');
     await userEvent.click(screen.getByRole('button', { name: 'Remove picture' }));
+    // VM-005-FR-020 (T016): removing asks first.
+    const dialog = screen.getByRole('dialog', { name: 'Remove your picture?' });
+    expect(dialog).toHaveTextContent('default avatar');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove picture' }));
     expect(onChanged).toHaveBeenLastCalledWith(expect.objectContaining({ picture_url: null }));
   });
 });

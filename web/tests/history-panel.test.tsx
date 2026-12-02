@@ -170,7 +170,7 @@ describe('history on each page (T064)', () => {
       '/api/projects/p1/client-advances': { project: { id: 'p1', name: 'Lake House', client_name: null, archived: false }, net_amount: '0.00', advances: [] },
       '/api/projects/p1/timeline': { project: { id: 'p1', name: 'Lake House', archived: false }, items: [], archived_items: [], delays: [], coordination_issues: [] },
     });
-    render(<ProjectDetail id="p1" />);
+    render(<ProjectDetail id="p1" tab="history" />);
     const panel = await screen.findByRole('region', { name: 'Project history' });
     await userEvent.click(within(panel).getByRole('button', { name: 'Show history' }));
     expect(historyCalls(fetchMock)).toEqual(['/api/history?project_id=p1']);

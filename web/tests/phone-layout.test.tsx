@@ -107,13 +107,16 @@ describe('Feature 005 layouts at phone width (T037)', () => {
     expect(rule(css, '.profile-menu .tooltip')).toContain('right: 0');
   });
 
-  it('stacks sectioned forms into one column and lets the Active/Archived switch use the full width', () => {
+  // SET-26 (approved board 8) supersedes the full-width switch: the chips sit in one row that scrolls sideways inside itself.
+  it('stacks sectioned forms into one column and scrolls the filter chips inside their own row', () => {
     expect(rule(phone, '.form-section')).toContain('grid-template-columns: 1fr');
-    expect(rule(phone, '.view-switch')).toContain('width: 100%');
+    expect(rule(phone, '.chip-row')).toContain('flex-wrap: nowrap');
+    expect(rule(phone, '.chip-row')).toContain('overflow-x: auto');
   });
 
   it('wraps the dashboard counts, section cards and inline forms instead of overflowing', () => {
-    expect(rule(css, '.dashboard-counts')).toMatch(/repeat\(auto-fit, minmax\(/);
+    // SET-26, VM-005-FR-041 supersedes the count tiles: the counts are one line of links that wraps.
+    expect(rule(css, '.count-line')).toContain('flex-wrap: wrap');
     expect(rule(css, '.section-card-head')).toContain('flex-wrap: wrap');
     expect(rule(css, '.section-vendors li')).toContain('flex-wrap: wrap');
     expect(rule(css, '.inline-form')).toContain('flex-wrap: wrap');

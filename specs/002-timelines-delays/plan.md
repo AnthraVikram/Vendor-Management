@@ -1,234 +1,111 @@
-# Implementation Plan: Timelines and Delays
+# Implementation Plan: VM-002 Timelines & Delays
 
-**Branch**: `002-timelines-delays` | **Date**: 2026-10-28 | **Spec**: [spec.md](./spec.md)
+**Branch**: one implementation branch for VM-002 (constitution I; baseline commit approach is DEC-18) | **Date**: 2026-11-30 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `/specs/002-timelines-delays/spec.md`
+**Input**: approved specification `specs/002-timelines-delays/spec.md` (version 1.0), PRD v1.2 and Constitution v2.2.0 when first written (2026-11-30); current governing versions: PRD v1.3, Constitution v2.2.1, [decisions.md](../decisions.md) through SET-20
+
+**Status**: Pilot implementation plan. Roadmap stage 5, after the VM-005 pull request. Must land before VM-004's milestone views. Builds the Kanban board and list/timeline view itself, to VM-005's rules (SET-17).
 
 ## Summary
 
-Staff keep a flat timeline of milestones and activities on each project. Each item has a deadline, an optional planned date, and a responsible party: a linked vendor, Firm team, or none. Staff record progress as dated status updates and record delays and coordination issues against an item or the whole project. The server works out Overdue, Due soon, and Missing update flags on every read from the dates and updates, using today in India Standard Time. One dashboard for the whole firm lists those flags and the 10 most recent delays and issues across non-archived projects.
-
-The implementation extends the Feature 001 monorepo. It adds one Prisma migration, one API module, one dashboard route, a small change to the existing link-removal transaction, a timeline section on the project page, and a dashboard page. No dependency is added.
+Replace milestone and activity timeline items with milestones and tasks: a Kanban board per project, task statuses Not Started, In Progress and Done with permanent history, milestone status and progress derived from non-archived tasks, project progress from the project's non-archived tasks (SET-18, SET-19), milestone-only target dates and overdue flags in IST, milestone-level vendor responsibility with several vendors, milestone vendor schedules with pricing, and delays and coordination issues at project, milestone or task level. Existing timeline data moves into the new model under SET-13 and DEC-23 with every original record preserved.
 
 ## Technical Context
 
-**Language/Version**: TypeScript on Node.js 24 Active LTS, as in Feature 001
+**Language/Version**: TypeScript, Node 24 or later
 
-**Primary Dependencies**: The Feature 001 set unchanged: Express, React, Prisma, Zod, bcrypt, multer, and cors. Dev: Vitest, Supertest, ESLint, Prettier, concurrently, and React Testing Library. No new package
+**Primary Dependencies**: Express 4, Prisma 6, Zod 3, React 19, Vite 7. No new dependency
 
-**Storage**: PostgreSQL 17 through Prisma. Seven new tables in one migration. No file storage
+**Storage**: PostgreSQL 17; costing sheets in `FILE_STORAGE_DIR` (existing)
 
-**Testing**: Vitest units for the flag rules, IST date helpers, planned-date rule, responsible-party rule, and dashboard sort. Supertest for every acceptance scenario in US1 to US5. Vitest and React Testing Library for the item form, the progress form, and the dashboard empty states
+**Testing**: Vitest, Supertest, Testing Library; Playwright (added by the earlier VM-005 pull request) for the board journeys built here
 
-**Target Platform**: Responsive web app in phone and desktop browsers. The API runs on Node.js beside PostgreSQL 17
+**Target Platform**: current browsers (ASM-05); one server process
 
-**Project Type**: Internal web application, `api/` and `web/` in one repository
+**Project Type**: web application (`api/`, `web/`)
 
-**Performance Goals**: At the stated volume of tens of projects with tens of items each, the timeline and dashboard each come back in under a second on the local database. Nothing beyond that volume is in scope
+**Performance Goals**: technical recommendation, not an approved requirement: a project board with 50 milestones and 500 tasks loads within 2 seconds ([research.md](research.md) R-05)
 
-**Constraints**: Flags are never stored (FR-015). Updates, date changes, delays, and issues are append-only. Items are archived, not deleted. Archived projects are read-only for timeline data. Server-side session check and Zod validation on every route. No charts, notifications, or jobs
+**Constraints**: append-only progress, delays and coordination issues; no legacy record deleted or rewritten; all dates in IST; server-side archive rules
 
-**Scale/Scope**: One firm, three roles with equal timeline access, five user stories, and 29 functional requirements in the spec
+**Scale/Scope**: hundreds of projects; tens of milestones and hundreds of tasks per project
 
 ## Constitution Check
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+*Gate before Phase 0 and after Phase 1: both pass.*
 
-| Gate | Before research | After design |
-| --- | --- | --- |
-| I. Spec exists and lists FR-05 and FR-06. No `NEEDS CLARIFICATION` in the spec. Agent did not choose a product default | Pass. 16 decisions in Clarifications, and every Assumptions row is Confirmed or Fixed by PRD | Pass. Five questions found in design were decided by the product owner (Product decisions recorded during planning). No product decision is outstanding |
-| II. Stack is TypeScript, Node LTS, Express, React, PostgreSQL 17, Prisma, Vitest, Supertest, ESLint, Prettier. Each new runtime dependency has a reason in research | Pass | Pass. No dependency added. See [research.md](./research.md) |
-| II. Repository is `api/` and `web/`, with one start command that seeds | Pass | Pass. Root `npm run dev` from Feature 001, with the seed extended |
-| III. Audit columns on every table. Foreign keys in the database. Changes only through committed Prisma migrations. Protected records archived | Pass | Pass. Every new table has the five audit columns. One migration, with a hand-added check constraint. See [data-model.md](./data-model.md) |
-| III. Money is `DECIMAL(15,2)` and append-only | Not applicable | Not applicable. This feature stores no money |
-| IV. Server checks auth and role on every route. Zod validates all input | Pass | Pass. See [contracts/http-api.md](./contracts/http-api.md) |
-| V. An automated test for every acceptance scenario. Business rules tested first. CI is green. `converge` reports Converged | Pass | Pass. See [quickstart.md](./quickstart.md) and Testing strategy |
-| VI. Simplest design. Responsive web only. Nothing from PRD Phase 2 or 3 | Pass. Agency dependencies, resolving coordination problems, and reminders are excluded (FR-029) | Pass. No dependency, resolution, reminder, or chart code |
-
-No gate fails. Complexity Tracking is empty.
+| Principle | Result |
+|---|---|
+| I Spec before code | Pass. Approved spec, migration fully decided (SET-13, DEC-23) |
+| II Fixed stack | Pass. No new dependency |
+| III Data rules | Pass. New tables with audit columns; additive migration; legacy tables kept unchanged; append-only history |
+| IV Security | Pass. Server-side checks; costing sheets stay behind the authenticated route |
+| V Tests and done | Pass. Spec §11 list and every scenario mapped to tests; migration rehearsal test |
+| VI Simplicity | Pass. Status derived from tasks; no notification, dependency or Gantt feature |
+| VII Visual reference | Pass. The board is built here to VM-005's rules; the project header, tabs and body match screenshot 123028 exactly and the board follows its approved mock-up (FR-063; SET-17, SET-26) |
+| VIII Preserve | Pass. The approved migration replaces the workflow and keeps originals (constitution VIII example) |
 
 ## Project Structure
 
-### Documentation (this feature)
+### Documentation
 
 ```text
 specs/002-timelines-delays/
-├── plan.md
-├── research.md
-├── data-model.md
-├── quickstart.md
-├── contracts/
-│   └── http-api.md
-├── checklists/
-│   └── requirements.md
-└── tasks.md              # /speckit-tasks, not this command
+├── spec.md, plan.md, research.md, data-model.md, quickstart.md
+├── contracts/http-api.md
+└── tasks.md           # task list (/speckit-tasks, 2026-12-01)
 ```
 
-### Source Code (repository root)
-
-New files are marked `+`. Changed Feature 001 files are marked `~`. Everything else is unchanged Feature 001 code.
+### Source Code
 
 ```text
-api/
-├── prisma/
-│   ├── ~ schema.prisma                 # 5 enums, 7 models, back-relations
-│   ├── migrations/
-│   │   └── + 20261028120000_timelines_delays/migration.sql
-│   └── ~ seed.ts                       # timeline seed rows
-├── src/
-│   ├── ~ app.ts                        # mount timeline and dashboard routers
-│   ├── lib/
-│   │   ├── + india-date.ts             # todayInIndia, indiaDateOf, addDays, daysBetween
-│   │   ├── + timeline-flags.ts         # flagsFor(item, today)
-│   │   ├── + timeline-rules.ts         # planned-date rule, responsible-party rule, project writable guard
-│   │   └── + dashboard-sort.ts         # FR-022 sort orders
-│   └── modules/
-│       ├── + timeline/routes.ts        # items, progress, delays, issues, project timeline
-│       ├── + timeline/present.ts       # item summary, responsible label, history shapes
-│       ├── + dashboard/routes.ts       # GET /api/dashboard
-│       └── links/~ routes.ts           # DELETE also clears responsible vendor
-└── tests/
-    ├── ~ helpers.ts                    # reset order and timeline factories
-    ├── unit/
-    │   ├── + india-date.test.ts
-    │   ├── + timeline-flags.test.ts
-    │   ├── + timeline-rules.test.ts
-    │   └── + dashboard-sort.test.ts
-    └── api/
-        ├── + timeline-items.test.ts    # US1
-        ├── + progress.test.ts          # US2
-        ├── + flags.test.ts             # US3
-        ├── + delays-issues.test.ts     # US4
-        ├── + dashboard.test.ts         # US5
-        └── ~ links.test.ts             # unlink clears responsible vendor
-
-web/
-├── src/
-│   ├── ~ main.tsx                      # Dashboard nav link, #/dashboard, ?item= on project route
-│   ├── ~ styles.css                    # flag badges, list layout at phone width
-│   └── pages/
-│       ├── + dashboard.tsx
-│       ├── + project-timeline.tsx      # timeline list, item form, progress, delay and issue forms
-│       └── ~ project-detail.tsx        # renders ProjectTimeline
-└── tests/
-    ├── + timeline-form.test.tsx
-    ├── + progress-form.test.tsx
-    ├── + dashboard.test.tsx
-    └── + project-timeline-focus.test.tsx
+api/prisma/schema.prisma, api/prisma/migrations/   # new tables; legacy timeline tables unchanged
+api/src/modules/milestones/                         # new: milestones, tasks, board, status, delays, issues
+api/src/modules/schedules/routes.ts                 # schedules move to milestone level
+api/src/lib/milestone-status.ts                     # new: derived status and progress (FR-025 to FR-031)
+api/src/lib/timeline-flags.ts                       # replaced by milestone overdue rule (FR-033 to FR-038)
+web/src/pages/project-board.tsx                     # new board; list/timeline view replaces project-timeline.tsx
+api/tests, web/tests
 ```
 
-**Structure Decision**: Constitution Principle II fixes `api/` and `web/`, and Feature 001 already set up the workspaces, scripts, CI, and compose file. This feature follows the Feature 001 layout. Rules that are tested first live in `api/src/lib` with no HTTP or Prisma. Routes live in one module per area under `api/src/modules`. Web screens are files in `web/src/pages`.
+**Structure Decision**: a new `milestones` API module beside the existing ones; the old `timeline` module becomes read-only for legacy records.
 
-## Architecture
+## Phases of work
 
-The request path is unchanged from Feature 001: the session middleware, then Zod, then the module, then Prisma.
+1. **Schema**: milestones, milestone vendors, tasks, task status changes, milestone status changes, delay and issue targets, schedule milestone link, reconciliation flags ([data-model.md](data-model.md)).
+2. **Rules**: derived milestone status and progress (archived tasks excluded; a milestone with no remaining non-archived tasks is Not Started, 0%; SET-19), project progress (archived tasks and tasks under archived milestones excluded, SET-18), overdue in IST, archive rules, vendor eligibility and link-removal clearing.
+3. **API**: board, milestones, tasks, status moves, delays, coordination issues, schedules and pricing.
+4. **Legacy migration** (SET-13, DEC-23): rehearsed on a copy of development data, then applied by migration.
+5. **Web**: the board and list/timeline view, built in this pull request to VM-005's rules (VM-005-FR-013, FR-033 to FR-038; SET-17).
 
-Module boundaries:
+## Legacy records and reconciliation (DEC-33, decided)
 
-- **timeline** owns items, date changes, responsible changes, progress updates, delays, coordination issues, and the project timeline read. It reads `projects`, `vendors`, and `vendor_project_links` to check archive flags and links, and never writes them (FR-028).
-- **dashboard** is read-only. It reuses `flagsFor` and the `present` helpers from the timeline module.
-- **links** (Feature 001) gains one step inside its existing `DELETE` transaction: clear the responsible vendor on that project's items and write `LINK_REMOVED` history rows. The step runs whether or not the project is archived (Product decision 1), and it touches only `responsible_kind`, `responsible_vendor_id`, and the `updated_*` audit columns. It does not call `assertProjectWritable`, which guards only the timeline routes. This is the only Feature 001 write path that changes, and its response gains `cleared_timeline_item_ids`.
+No in-app reconciliation screen in the pilot. Reconciliation flags are stored, every legacy record stays readable through the read-only legacy timeline route, and the migration produces a report for the Product Owner (SET-13, DEC-23.3, DEC-23.4, DEC-33).
 
-No timeline code touches `work_schedules`, `task_price_entries`, `costing_sheet_files`, `vendor_notes`, or `vendor_ratings`.
+## Screenshot match (SET-26)
 
-Every timeline write route runs these checks in order. Each is one helper call:
+**Rule (SET-26, 2026-12-02)**: every screen MUST look like the uploaded POC screenshots in `docs/images/`: an exact match at the screenshot's width (1150 pixels), no dead space and the screenshots' density (VM-005-FR-005, FR-041). Only unapproved features are left out (the layout closes up), real data differs, and formats another approved specification requires are kept; any other difference needs the Product Owner's written approval before it is built. A screen without a screenshot is approved as a mock-up before it is built (VM-005-FR-042). A screen is complete only when its side-by-side comparison is signed off (VM-005-FR-043).
 
-1. The project exists, else 404. `assertProjectWritable`, else 409 `PROJECT_ARCHIVED`.
-2. Zod body validation, which collects every field problem into one 400.
-3. Cross-field rules: planned date not after deadline (added to the same 400), item on this project, item not archived.
-4. Vendor rules: linked and not archived for a newly named responsible vendor, linked for each issue vendor.
-5. One Prisma transaction for the write and its history rows.
+**This module's screens**: the project page header, tabs and two-column body match `123028`; the Kanban board and list/timeline view have no screenshot and follow mock-ups approved before they are built (the Gantt bars in `123028` stay out, DEV-06); milestone and task forms match `122900`; schedule and pricing tables match `123103` (FR-063).
 
-## Authorization
+## Dependencies
 
-The routes sit behind the Feature 001 `sessionMiddleware`, so every request without an active session is 401. No `requireRole` is added. All three roles may read and write timeline data (FR-024, 2026-10-28 clarification). Tests check the 401 cases and the Accountant success cases (SC-007).
+- **Uses** VM-001 projects, vendors, staff and history; VM-004 project links (a vendor must be linked to be responsible, VM-002-FR-005).
+- **Provides** milestones, tasks, progress, overdue, responsibility, schedules and delays to VM-004 (dashboard, assignment status). The board itself is built in this module (SET-17).
+- **Link removal** (the existing route) clears milestone responsibility through this module's function, wired in this module's pull request (T021; VM-002-FR-007, VM-004-FR-003).
 
-## Dates and flags
+## Migration strategy
 
-`india-date.ts` is the only place that knows the time zone. `todayInIndia()` uses `Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' })`. Date arithmetic works on whole UTC days between `YYYY-MM-DD` values, so there is no time-of-day drift.
-
-`flagsFor({ status, archived, deadline, lastUpdateOn }, today)` returns the flag list from three rules (FR-012 to FR-014):
-
-- Overdue: not Done, not archived, deadline before today. Reports days overdue.
-- Due soon: not Done, not archived, deadline from today to today + 7.
-- Missing update: In progress, not archived, more than 7 days since the last update. Reports the last update date.
-
-The rules are independent, and the function returns every flag that applies (Product decision 2). The dashboard puts an item in each list that matches one of its flags.
-
-The project-archived check is applied by the callers, not by `flagsFor`: the timeline still shows flags on an archived project (Product decision 5), and the dashboard filters archived projects out.
-
-## Error handling
-
-Feature 001's `errorMiddleware` and `HttpError` are reused. Zod failures become 400 with `fields`. Rule refusals become 409 with a stable `code` from the contract. A missing project, item, or vendor is 404. Unknown errors become 500 with a generic message.
-
-## Data integrity
-
-Audit columns are set with the Feature 001 `stampCreate` and `stampUpdate` helpers. History rows are written in the same transaction as the change they describe. A failed write leaves no orphan history.
-
-There are no update or delete routes for progress updates, date changes, responsible changes, delays, issues, or issue vendors. The Prisma client is not called with `update` or `delete` on those models anywhere in `api/src`. A unit test greps the module source to keep it that way.
-
-The check constraint `timeline_items_responsible_ck` is `(responsible_kind = 'VENDOR') = (responsible_vendor_id IS NOT NULL)`. It is added to the generated migration SQL by hand.
+Additive schema, then one data migration following VM-002 §16.1 exactly ([research.md](research.md) R-02). Legacy `timeline_items`, progress updates, date and responsibility changes stay unchanged. No history entry is rewritten. A rehearsal on a copy of development data produces the migration report and counts before any shared environment.
 
 ## Testing strategy
 
-Write these unit tests first in `api/tests/unit`, and leave them failing until the helpers exist:
+Spec §11 list, every migration rule (one test per SET-13 item and DEC-23 item), derived status edge cases, IST boundaries, concurrency of status moves, archive rules. See [quickstart.md](quickstart.md).
 
-- `india-date`: an instant at 23:59 IST and one at 00:01 IST fall on different dates. `daysBetween` across a month end.
-- `timeline-flags`: deadline yesterday is Overdue 1; today, today + 7, and today + 3 are Due soon; today + 8 has no flag; Done before or after the deadline has no flag; archived has no flag; In progress last updated 8 days ago is Missing update; 7 days ago is not; Not started never updated is never Missing update; In progress, overdue, and stale returns both Overdue and Missing update; In progress, due in 3 days, and stale returns both Due soon and Missing update; no input returns both Overdue and Due soon.
-- `timeline-rules`: planned date after deadline is refused, equal is allowed, absent is allowed. Responsible `VENDOR` without an id, and `FIRM_TEAM` with an id, are refused. An archived project is refused.
-- `dashboard-sort`: the three sort orders and their tie-breaks, and the 10-row limit with mixed delays and issues.
+## Regression requirements
 
-Then add Supertest cases in `api/tests/api` for each acceptance scenario in US1 to US5, using the routes in [contracts/http-api.md](./contracts/http-api.md), and these extra cases:
-
-- `links.test.ts`: unlinking on an active project clears the responsible vendor and writes `LINK_REMOVED` history. Unlinking on an archived project does the same, and the item's deadline, planned date, progress updates, date changes, delays, and issues are unchanged. After that unlink, every timeline write on the archived project is still 409 `PROJECT_ARCHIVED`. Firm team items are untouched in both cases.
-- `timeline-items.test.ts`: on an archived item, edit, progress update, and attaching a delay or issue are each 409 `ITEM_ARCHIVED`, and restore succeeds (Product decision 3).
-- `delays-issues.test.ts`: an issue naming an archived vendor that is still linked is saved and shows the vendor as archived (Product decision 4).
-- `flags.test.ts`: an archived project's timeline returns the same flags as before it was archived, and the dashboard leaves that project out (Product decision 5).
-- `flags.test.ts` and `dashboard.test.ts`: an In progress item past its deadline with an update 8 days old shows Overdue and Missing update on the timeline, and appears in both the `overdue` and `missing_update` dashboard lists. Flag cases build deadlines from `todayInIndia()` and insert backdated progress updates directly through Prisma.
-
-Web tests cover: the item form sends the fields and shows each 400 message; the progress form sends the status; the dashboard renders four lists, each empty message, and a link to `#/projects/<id>?item=<itemId>`; `project-timeline-focus.test.tsx` checks that opening a project from that link highlights and scrolls to the selected item, including an archived one (US5-6). Phone and desktop layout, and the timed success criteria SC-001, SC-002, and SC-004, are demonstrated with the quickstart.
-
-## Delivery
-
-No change to `docker-compose.yml`, `.env.example`, CI, or root scripts. CI already runs lint, typecheck, migrate, and test on pull requests, so the new migration and tests run there automatically.
-
-The seed upserts timeline rows on one seeded project, with dates relative to today in IST when it runs (data-model.md, Seed additions). Rerunning the seed does not duplicate rows.
-
-`api/tests/helpers.ts` `resetDatabase` deletes the new tables first, children before parents, then the Feature 001 tables.
-
-## Implementation order
-
-The order is for `/speckit-tasks`. This command does not write application code.
-
-1. Bring the Feature 001 code from `001-core-auth-directory` into this branch, and confirm `npm run lint`, `npm run typecheck`, and `npm test` pass before any change.
-2. Prisma schema, migration with the check constraint, test reset order, and seed.
-3. Unit tests, then `india-date`, `timeline-flags`, `timeline-rules`, and `dashboard-sort`.
-4. US1: item create, edit, archive, restore, and date and responsible history, plus the link-removal change.
-5. US2: progress updates and derived status.
-6. US3: flags on the project timeline read.
-7. US4: delays and coordination issues.
-8. US5: dashboard route.
-9. Web: timeline section, forms, dashboard page, and navigation.
-10. Quickstart demonstration at phone and desktop widths, then `converge`.
-
-## Product decisions recorded during planning
-
-Decided by the product owner on 2026-10-28, after the first draft of this plan. Decisions 1 and 2 resolve conflicts found during design. Decisions 3 to 5 answer questions the spec left open; each was the plan's proposal, confirmed as written.
-
-1. **Link removal on an archived project clears the responsible vendor.** When Feature 001 permits removing a vendor-project link, the link-removal transaction clears that vendor as responsible vendor on every affected item, even when the project is archived. The items and all their histories are kept. Deadlines, planned dates, progress updates, date changes, delays, coordination issues, and every other timeline field are not changed. One `LINK_REMOVED` responsible change is written for each cleared item. This is a consequence of the link-removal action only. It does not let staff edit timeline data on an archived project. Every timeline route still refuses writes there with 409 `PROJECT_ARCHIVED` (FR-025).
-2. **An item can carry more than one flag.** Overdue, Due soon, and Missing update are calculated independently (FR-012 to FR-014). An item that meets several conditions shows every applicable flag and appears in each matching dashboard list. Overdue and Due soon cannot both hold for the same item, because their deadline ranges do not overlap. In practice the combinations are Overdue with Missing update, and Due soon with Missing update.
-
-3. **An archived item cannot be changed until it is restored.** Now recorded in the spec as FR-007, FR-025, and US1-12. Editing an archived item, recording a progress update on it, and attaching a delay or coordination issue to it are refused with 409 `ITEM_ARCHIVED`. On an active project, restoring the item is allowed (FR-007). On an archived project, the project must be restored before an archived item can be restored or changed, so those requests are refused with 409 `PROJECT_ARCHIVED` (FR-025). Archived items carry no flags (FR-012 to FR-014).
-4. **A coordination issue may name an archived vendor that is still linked.** Now recorded in the spec as FR-017 and US4-8. An archived vendor that is still linked is accepted, because a coordination problem may involve a vendor the firm has since stopped using. An unlinked vendor is still refused with 409 `VENDOR_NOT_LINKED`. This differs on purpose from a responsible vendor, which must not be archived (FR-004).
-5. **An archived project's timeline still shows flags.** Now recorded in the spec as FR-015 and US3-8. The read-only timeline of an archived project shows flags calculated for today, by the same rules as any project. The dashboard still leaves archived projects out (FR-021). After a restore, flags keep reflecting today (Edge Cases).
-
-## Unresolved items
-
-No product decision is outstanding. The two items below record how the plan reads the spec and handles the branch, so implementation does not invent a second rule.
-
-6. **"Active project" means not archived.** Feature 001 also has a project status named Active. This feature's "active project" means `archived = false`, for every status (Edge Cases: On hold and Completed do not pause detection).
-7. **Branch base.** This branch was cut from `main`, which does not yet have the Feature 001 code. Implementation order step 1 handles it. If Feature 001 merges to `main` first, step 1 becomes a rebase onto `main`.
+Schedule, pricing, costing-sheet, delay and coordination tests pass. Tests for superseded item behaviour (item deadlines, task overdue, missing update, manual status) are replaced and named in the pull request (VM-004 SC-005).
 
 ## Complexity Tracking
 
-No constitution violation requires a justification. No new service, dependency, job, or Phase 2 module is introduced.
+None.

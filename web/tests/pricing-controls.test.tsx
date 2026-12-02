@@ -63,7 +63,7 @@ function mockFetch() {
 describe('task pricing on the project screen', () => {
   it('shows each task\'s own price or file with history, and clears either method', async () => {
     const fetchMock = mockFetch();
-    render(<ProjectDetail id="p1" />);
+    render(<ProjectDetail id="p1" tab="schedules" />);
 
     const fixed = await screen.findByRole('article', { name: 'Schedule Tiling' });
     expect(await within(fixed).findByText('Fixed price: 1200.00')).toBeInTheDocument();
