@@ -41,6 +41,10 @@ Alignment with approved VM-001, VM-002 and VM-003. Every point below follows fro
 - Q: Which projects does the dashboard cover? → A: Active projects, meaning not archived, whatever their status, as built.
 - Q: What do the VM-001 directory figures "overdue count" and "earliest open deadline" mean? → A: The number of overdue milestones, and the earliest target date among open milestones that have one.
 
+### Session 2026-12-02
+
+- Q: Must the screens of this module look like the uploaded POC screenshots? → A: Yes, exactly. Every screen this module adds or changes follows VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043: it matches its screenshot in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`) at the screenshot's width, has no dead space and fits the screen, and a screen without a screenshot is approved by the Product Owner as a mock-up before it is built.
+
 ## Roles and permissions
 
 | Action | Administrator | Office Team | Accountant |
@@ -188,6 +192,7 @@ An **active project** is one that is not archived, whatever its status. An **ope
 - **VM-004-FR-027** [Preserved | PRD FR-15 | H 004/FR-023, 005/FR-024]: Every selectable dashboard element MUST open its record or list. Add vendor and Add project MUST open their forms.
 - **VM-004-FR-028** [Preserved | PRD 9.2 | H 004/FR-038, 005/FR-047]: Records in this module MUST keep audit fields, be kept rather than deleted, and change schema only through reviewed migrations that lose nothing.
 - **VM-004-FR-029** [Superseded | PRD FR-15 | H 002/FR-023]: Empty lists MUST say so: "No overdue milestones", "No milestones due today", "No milestones due in the next 7 days", "No upcoming milestones", "No open milestones", and "No delays or coordination issues yet".
+- **VM-004-FR-033** [Clarified 2026-12-02 | PRD FR-16, 7.3]: Every screen this module adds or changes MUST look like the uploaded POC screenshots in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`), as VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043 define: an exact match at the screenshot's width where a screenshot exists, no dead space, and Product Owner approval of a mock-up before any screen without a screenshot is built. A screen is not complete until its side-by-side comparison is signed off by the Product Owner.
 
 ### Key Entities
 

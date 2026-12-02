@@ -134,7 +134,6 @@ export function VendorImport() {
     <section className="grid">
       <header className="page-header">
         <div className="page-title">
-          <p className="eyebrow">Directory</p>
           <h1>Import vendors</h1>
           <p className="page-subtitle">Upload a spreadsheet, review every row, then confirm. Nothing is saved until you confirm.</p>
         </div>

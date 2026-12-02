@@ -7,6 +7,7 @@ import { formatDate, formatDateTime } from '../time';
 import { Skeleton } from '../ui/skeleton';
 import { ArchivedBadge, AssignmentStatusBadge, AvailabilityBadge, ProjectStatusBadge } from '../badges';
 import { ConfirmDialog } from '../ui/confirm-dialog';
+import { LoadFailure } from '../ui/load-failure';
 
 interface ProjectLink {
   id: string;
@@ -118,21 +119,19 @@ export function VendorDetail({ id, onTitle }: { id: string; onTitle?: (name: str
     load();
   }
 
-  if (!vendor) return error ? <p>{error}</p> : <Skeleton label="Loading vendor" rows={6} />;
+  if (!vendor) return error ? <LoadFailure message={error} onRetry={() => { setError(''); load(); }} /> : <Skeleton label="Loading vendor" rows={6} />;
   const links = vendor.links ?? [];
   return (
     <section className="grid">
+      {/* Approved board 2 (SET-26): title, one line of facts, status and action on the right. */}
       <header className="page-header">
         <div className="page-title">
-          <p className="eyebrow">Vendor</p>
           <h1>{vendor.name}</h1>
-          <div className="page-meta">
-            <span>{vendor.phone}</span>
-            <AvailabilityBadge availability={vendor.availability} />
-            {vendor.archived ? <ArchivedBadge /> : null}
-          </div>
+          <p className="page-subtitle">{[listText(vendor.categories?.map((category) => category.name)), vendor.phone, listText(vendor.locations)].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="page-actions">
+          <AvailabilityBadge availability={vendor.availability} />
+          {vendor.archived ? <ArchivedBadge /> : null}
           <button type="button" className={vendor.archived ? 'secondary' : 'danger'} onClick={() => (vendor.archived ? setArchived(false) : setConfirmArchive(true))}>
             {vendor.archived ? 'Restore' : 'Archive'}
           </button>
@@ -158,10 +157,72 @@ export function VendorDetail({ id, onTitle }: { id: string; onTitle?: (name: str
           </a>
         </p>
       ) : null}
-      <div className="detail-grid">
+      {/* Board 2: projects, past projects, documents and history on the left; the vendor's facts in cards on the right. */}
+      <div className="project-body">
+      <div className="project-main">
+      <section className="card section" aria-labelledby="vendor-projects-heading">
+        <div className="panel-heading">
+          <h2 id="vendor-projects-heading">Projects</h2>
+          <span className="meta">{projectCount(vendor.project_count ?? 0)}</span>
+        </div>
+        {links.length > 0 ? (
+          <ul className="plain-list record-rows">
+            {links.map((link) => (
+              <li key={link.id}>
+                <div className="record-row-head">
+                  <a href={`#/projects/${link.project_id}`}>{link.project_name}</a>
+                  <span className="record-row-pills">
+                    <ProjectStatusBadge status={link.project_status} />
+                    {link.project_archived ? <ArchivedBadge /> : null}
+                    {link.assignment_status ? <AssignmentStatusBadge status={link.assignment_status} /> : null}
+                  </span>
+                </div>
+                {link.role_on_project || link.scope_of_work || link.note ? (
+                  <p className="meta">{[link.role_on_project, link.scope_of_work, link.note].filter(Boolean).join(' · ')}</p>
+                ) : null}
+                {link.sections && link.sections.length > 0 ? (
+                  <p className="meta">Sections: {link.sections.map((section) => (section.role_in_section ? `${section.name} (${section.role_in_section})` : section.name)).join(', ')}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="empty">This vendor is not assigned to any project yet</p>}
+      </section>
+      <section className="card section" aria-labelledby="vendor-past-projects-heading">
+        <div className="panel-heading">
+          <h2 id="vendor-past-projects-heading">Past projects</h2>
+          <span className="meta">Kept for reference; cannot be changed</span>
+        </div>
+        {(vendor.past_links ?? []).length > 0 ? (
+          <ul className="plain-list record-rows">
+            {(vendor.past_links ?? []).map((link) => (
+              <li className="past-card" key={link.id}>
+                <div className="record-row-head">
+                  <a href={`#/projects/${link.project_id}`}>{link.project_name}</a>
+                  {link.project_archived ? <span className="record-row-pills"><ArchivedBadge /></span> : null}
+                </div>
+                {link.role_on_project || link.scope_of_work || link.note ? (
+                  <p className="meta">{[link.role_on_project, link.scope_of_work, link.note].filter(Boolean).join(' · ')}</p>
+                ) : null}
+                <p className="meta">Removed by {link.removed_by.name} on {formatDateTime(link.removed_at)}</p>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="empty">No past projects</p>}
+      </section>
+      <DocumentsSection parent="vendors" parentId={vendor.id} parentArchived={vendor.archived} />
+      <div className="section">
+        <div className="section-heading">
+          <div><h2>History</h2></div>
+          <p>Who created and changed this vendor</p>
+        </div>
+        <HistoryPanel target="vendor_id" id={vendor.id} label="Vendor history" />
+      </div>
+      </div>
+      <div className="project-main side-cards">
         <div className="card grid">
           <h2>Contact details</h2>
-          <dl className="facts">
+          <dl className="facts kv-list">
             <Fact label="Business name" value={vendor.name} />
             <Fact label="Contact person" value={vendor.contact_person} />
             <Fact label="Phone" value={vendor.phone} />
@@ -172,7 +233,7 @@ export function VendorDetail({ id, onTitle }: { id: string; onTitle?: (name: str
         </div>
         <div className="card grid">
           <h2>What the vendor does</h2>
-          <dl className="facts">
+          <dl className="facts kv-list">
             <Fact label="Categories" value={listText(vendor.categories?.map((category) => category.name))} />
             <Fact label="Services" value={listText(vendor.services)} />
             <Fact label="Materials" value={listText(vendor.materials)} />
@@ -181,7 +242,7 @@ export function VendorDetail({ id, onTitle }: { id: string; onTitle?: (name: str
         </div>
         <div className="card grid">
           <h2>Manpower</h2>
-          <dl className="facts">
+          <dl className="facts kv-list">
             <Fact label="Team size" value={vendor.team_size == null ? null : String(vendor.team_size)} />
             <div className="fact">
               <dt>Availability</dt>
@@ -192,7 +253,7 @@ export function VendorDetail({ id, onTitle }: { id: string; onTitle?: (name: str
         </div>
         <div className="card grid">
           <h2>GST details</h2>
-          <dl className="facts">
+          <dl className="facts kv-list">
             <Fact label="GST registered" value={vendor.gst_registered ? 'Yes' : 'No'} />
             <Fact label="GSTIN" value={vendor.gstin} />
             <Fact label="Legal name" value={vendor.gst_legal_name} />
@@ -216,7 +277,7 @@ export function VendorDetail({ id, onTitle }: { id: string; onTitle?: (name: str
             <button type="submit">Save rating</button>
           </form>
         </div>
-        <div className="card grid span-all">
+        <div className="card grid">
           <h2>Notes</h2>
           {vendor.notes.length > 0 ? (
             <ul className="plain-list">{vendor.notes.map((item) => <li key={item.id}>{item.note_type}: {item.body}</li>)}</ul>
@@ -227,64 +288,6 @@ export function VendorDetail({ id, onTitle }: { id: string; onTitle?: (name: str
           </form>
         </div>
       </div>
-      <section className="section" aria-labelledby="vendor-projects-heading">
-        <div className="section-heading">
-          <div>
-            <h2 id="vendor-projects-heading">Projects</h2>
-            <span className="count-badge">{projectCount(vendor.project_count ?? 0)}</span>
-          </div>
-          <p>Projects this vendor is assigned to</p>
-        </div>
-        {links.length > 0 ? (
-          <ul className="card-list plain-list">
-            {links.map((link) => (
-              <li className="card grid" key={link.id}>
-                <div className="card-heading">
-                  <p><strong><a href={`#/projects/${link.project_id}`}>{link.project_name}</a></strong></p>
-                  <ProjectStatusBadge status={link.project_status} />
-                  {link.project_archived ? <ArchivedBadge /> : null}
-                  {link.assignment_status ? <AssignmentStatusBadge status={link.assignment_status} /> : null}
-                </div>
-                {link.role_on_project || link.scope_of_work || link.note ? (
-                  <p className="meta">{[link.role_on_project, link.scope_of_work, link.note].filter(Boolean).join(' · ')}</p>
-                ) : null}
-                {link.sections && link.sections.length > 0 ? (
-                  <p className="meta">Sections: {link.sections.map((section) => (section.role_in_section ? `${section.name} (${section.role_in_section})` : section.name)).join(', ')}</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : <p className="empty">This vendor is not assigned to any project yet</p>}
-      </section>
-      <section className="section" aria-labelledby="vendor-past-projects-heading">
-        <div className="section-heading">
-          <div><h2 id="vendor-past-projects-heading">Past projects</h2></div>
-          <p>Projects this vendor was removed from. Kept for reference and cannot be changed.</p>
-        </div>
-        {(vendor.past_links ?? []).length > 0 ? (
-          <ul className="card-list plain-list">
-            {(vendor.past_links ?? []).map((link) => (
-              <li className="card grid past-card" key={link.id}>
-                <div className="card-heading">
-                  <p><strong><a href={`#/projects/${link.project_id}`}>{link.project_name}</a></strong></p>
-                  {link.project_archived ? <ArchivedBadge /> : null}
-                </div>
-                {link.role_on_project || link.scope_of_work || link.note ? (
-                  <p className="meta">{[link.role_on_project, link.scope_of_work, link.note].filter(Boolean).join(' · ')}</p>
-                ) : null}
-                <p className="meta">Removed by {link.removed_by.name} on {formatDateTime(link.removed_at)}</p>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="empty">No past projects</p>}
-      </section>
-      <DocumentsSection parent="vendors" parentId={vendor.id} parentArchived={vendor.archived} />
-      <div className="section">
-        <div className="section-heading">
-          <div><h2>History</h2></div>
-          <p>Who created and changed this vendor</p>
-        </div>
-        <HistoryPanel target="vendor_id" id={vendor.id} label="Vendor history" />
       </div>
       {error ? <p className="error form-error" role="alert">{error}</p> : null}
     </section>

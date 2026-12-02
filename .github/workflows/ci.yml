@@ -44,3 +44,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # VM-005 T003: browser checks against the built web app with a stubbed API (no database). The job runs in the
+      # node:24 container, so Chromium's system libraries are installed here.
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run e2e

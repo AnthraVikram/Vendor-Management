@@ -8,7 +8,7 @@
 
 ## Summary
 
-Give the whole application one consistent interface that follows the POC screenshots on desktop, tablet and phone, without changing any business rule: colour tokens and components, status pills (including VM-001 account statuses and VM-006 labels), a top navigation bar replacing the sidebar, the profile control with picture, the project page shell and its existing tabs, forms, tables, feedback states, accessibility (WCAG 2.2 AA) and light progress cues. It also sets the rules that VM-002's Kanban board and keyboard task moves, VM-004's dashboard changes and VM-006's new finance screens follow; those screens are built in their own modules' pull requests (SET-17). Playwright is added as a development and CI dependency for browser checks; manual visual and accessibility reviews stay required (DEC-19, SET-16).
+Give the whole application one consistent interface that looks exactly like the POC screenshots in `docs/images/` on desktop, tablet and phone, with no dead space (SET-26), without changing any business rule: colour tokens and components, status pills (including VM-001 account statuses and VM-006 labels), a top navigation bar replacing the sidebar, the profile control with picture, the project page shell and its existing tabs, forms, tables, feedback states, accessibility (WCAG 2.2 AA) and light progress cues. It also sets the rules that VM-002's Kanban board and keyboard task moves, VM-004's dashboard changes and VM-006's new finance screens follow; those screens are built in their own modules' pull requests (SET-17). Playwright is added as a development and CI dependency for browser checks; manual visual and accessibility reviews stay required (DEC-19, SET-16).
 
 ## Technical Context
 
@@ -42,7 +42,7 @@ Give the whole application one consistent interface that follows the POC screens
 | IV Security | Pass. Controls show only to allowed roles; the server still decides (FR-032, FR-040) |
 | V Tests and done | Pass. Component tests, Playwright checks and documented manual visual and accessibility reviews |
 | VI Simplicity | Pass. Existing `web/src/ui` components restyled before any new one |
-| VII Visual reference | Pass. Each screenshot page compared at its width; deviations recorded as DEV entries (FR-005) |
+| VII Visual reference | Pass. Each screenshot page matches exactly at its width, proven by a signed-off side-by-side image; pages without a screenshot follow mock-ups approved before build (FR-005, FR-041 to FR-043; SET-26). DEV-10 to DEV-15 withdrawn |
 | VIII Preserve | Pass. Behaviour, fields and messages kept (FR-011); style tests change only where FR-001, FR-003 or FR-006 supersede them |
 
 ## Project Structure
@@ -88,9 +88,21 @@ One feature pull request at roadmap stage 4, after VM-001:
 
 Each of those pull requests is checked against VM-005's rules and its Playwright and manual reviews; VM-005 owns the rules, not the screens.
 
+## Screenshot match (SET-26)
+
+**Rule (SET-26, 2026-12-02)**: every screen MUST look like the uploaded POC screenshots in `docs/images/`: an exact match at the screenshot's width (1150 pixels), no dead space and the screenshots' density (VM-005-FR-005, FR-041). Only unapproved features are left out (the layout closes up), real data differs, and formats another approved specification requires are kept; any other difference needs the Product Owner's written approval before it is built. A screen without a screenshot is approved as a mock-up before it is built (VM-005-FR-042). A screen is complete only when its side-by-side comparison is signed off (VM-005-FR-043).
+
+**What changes from the first pass** (the first pass recorded deviations instead of matching):
+
+- **Layout and density** (FR-041): content fills the window with about 20 pixel side margins up to 1440 pixels, replacing the centred column; compact page header (title, one line of facts, actions on the right; the small label above titles goes); panels size to their content and sit side by side; empty lists collapse to one line; spacing, type sizes and gaps measured from the screenshots, not estimated.
+- **Typeface** (ASM-02): the screenshots' typeface, identified in research R-08 and self-hosted as font files under `web/public/fonts/` (no new package; licence checked). 44 pixel phone targets come from padding, not a larger base size.
+- **Pages matched one by one**: top bar with the ICON wordmark and the staff member's name beside the avatar (122809, 123028); two-panel sign-in, recovery and invitation acceptance (122618, tagline copy left out); dashboard (122724); lists with filter chips (122809); project header, tabs and two-column body (123028); forms (122900); staff (122654); finance, schedule and import tables (123103); history and document cards (123224).
+- **Mock-ups first**: vendor detail, profile, the phone layout of every page, dialogs, loading, empty and error states, and the shared board components are shown as mock-ups and approved before they are built. The same approval round lists the approved features the screenshots do not show (global search in the top bar, the Staff section, breadcrumbs placement, the profile menu) for the Product Owner to place.
+- **Proof**: a Playwright capture with stand-in data copying each screenshot's content puts the screenshot and the built page side by side at 1150 and 390 pixels in `verification.md`; a Playwright check fails on an empty side band or stretched panel at 1280 by 800 (SC-006).
+
 ## Dependencies
 
-Consumes VM-001 to VM-004 and VM-006 data and rules; changes none. DEC-04 (layouts without a screenshot) and DEC-05 (brand files) are needed at visual review (gate G3), not for this plan.
+Consumes VM-001 to VM-004 and VM-006 data and rules; changes none. DEC-04 is decided (SET-26): pages without a screenshot are approved as mock-ups before they are built. DEC-05 (brand files) is needed for production; until then the screenshots' ICON wordmark is used.
 
 ## Migration strategy
 
@@ -98,7 +110,7 @@ None. No stored data.
 
 ## Testing strategy
 
-Component tests for every pill, control and state; Playwright for the journeys in [testing-strategy.md](../testing-strategy.md), each page at its widths, keyboard-only navigation and automated accessibility checks (keyboard task moves are tested in VM-002's pull request, SET-17); a recorded manual visual review against the screenshots and a recorded manual accessibility review (SC-001, SC-002).
+Component tests for every pill, control and state; Playwright for the journeys in [testing-strategy.md](../testing-strategy.md), each page at its widths, keyboard-only navigation and automated accessibility checks (keyboard task moves are tested in VM-002's pull request, SET-17); side-by-side images of every screenshot page signed off by the Product Owner, mock-ups approved before build, and a recorded manual accessibility review (SC-001, SC-002, SC-006).
 
 ## Regression requirements
 

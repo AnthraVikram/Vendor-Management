@@ -42,7 +42,7 @@ Replace milestone and activity timeline items with milestones and tasks: a Kanba
 | IV Security | Pass. Server-side checks; costing sheets stay behind the authenticated route |
 | V Tests and done | Pass. Spec §11 list and every scenario mapped to tests; migration rehearsal test |
 | VI Simplicity | Pass. Status derived from tasks; no notification, dependency or Gantt feature |
-| VII Visual reference | Pass. The board is built here to VM-005's rules and compared with screenshot 123028 (SET-17) |
+| VII Visual reference | Pass. The board is built here to VM-005's rules; the project header, tabs and body match screenshot 123028 exactly and the board follows its approved mock-up (FR-063; SET-17, SET-26) |
 | VIII Preserve | Pass. The approved migration replaces the workflow and keeps originals (constitution VIII example) |
 
 ## Project Structure
@@ -81,6 +81,12 @@ api/tests, web/tests
 ## Legacy records and reconciliation (DEC-33, decided)
 
 No in-app reconciliation screen in the pilot. Reconciliation flags are stored, every legacy record stays readable through the read-only legacy timeline route, and the migration produces a report for the Product Owner (SET-13, DEC-23.3, DEC-23.4, DEC-33).
+
+## Screenshot match (SET-26)
+
+**Rule (SET-26, 2026-12-02)**: every screen MUST look like the uploaded POC screenshots in `docs/images/`: an exact match at the screenshot's width (1150 pixels), no dead space and the screenshots' density (VM-005-FR-005, FR-041). Only unapproved features are left out (the layout closes up), real data differs, and formats another approved specification requires are kept; any other difference needs the Product Owner's written approval before it is built. A screen without a screenshot is approved as a mock-up before it is built (VM-005-FR-042). A screen is complete only when its side-by-side comparison is signed off (VM-005-FR-043).
+
+**This module's screens**: the project page header, tabs and two-column body match `123028`; the Kanban board and list/timeline view have no screenshot and follow mock-ups approved before they are built (the Gantt bars in `123028` stay out, DEV-06); milestone and task forms match `122900`; schedule and pricing tables match `123103` (FR-063).
 
 ## Dependencies
 

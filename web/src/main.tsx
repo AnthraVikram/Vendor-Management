@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api/client';
 import { SignIn } from './pages/sign-in';
@@ -27,13 +27,13 @@ function pathOf(): string {
   return path === '' || path === '/' ? '/vendors' : path;
 }
 
-// The main navigation; each link is marked current for the paths that belong to its section.
-// Staff is offered only to administrators. The server enforces this; hiding the link only stops
+// VM-005-FR-006: one level of navigation in the top bar; each link is marked current for the paths that belong to its
+// section. Staff is offered only to administrators (FR-032). The server enforces this; hiding the link only stops
 // showing other roles a page whose every action they would be refused.
 const SECTIONS: { href: string; label: string; owns: string[]; adminOnly?: boolean }[] = [
   { href: '#/dashboard', label: 'Dashboard', owns: ['/dashboard', '/client-advances'] },
-  { href: '#/vendors', label: 'Vendors', owns: ['/vendors', '/vendor-imports'] },
   { href: '#/projects', label: 'Projects', owns: ['/projects'] },
+  { href: '#/vendors', label: 'Vendors', owns: ['/vendors', '/vendor-imports'] },
   { href: '#/staff', label: 'Staff', owns: ['/staff'], adminOnly: true },
 ];
 
@@ -46,6 +46,9 @@ function App() {
   const [switchedFrom, setSwitchedFrom] = useState('');
   // Feature 005 FR-038: the record name a detail page reports, kept with the path it belongs to.
   const [title, setTitle] = useState({ path: '', name: '' });
+  // VM-005-FR-009: the phone-width menu; CSS shows the control only on narrow screens.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   // FR-026: the latest confirmation from any page, shown for 5 seconds.
   useEffect(() => {
@@ -109,6 +112,7 @@ function App() {
   const [projectPath, projectQuery = ''] = path.split('?');
   const projectId = projectPath.startsWith('/projects/') ? projectPath.slice('/projects/'.length) : '';
   const focusItemId = new URLSearchParams(projectQuery).get('item') ?? undefined;
+  const projectTab = new URLSearchParams(projectQuery).get('tab') ?? undefined;
   const importRunId = new URLSearchParams(projectQuery).get('run') ?? undefined;
   const projectStatus = new URLSearchParams(projectQuery).get('status') ?? undefined;
   const projectProgress = new URLSearchParams(projectQuery).get('progress') ?? undefined;
@@ -116,8 +120,9 @@ function App() {
   // Feature 005 FR-021, FR-024: dashboard links open a list in a given view, or with its add form open.
   const listView = (['active', 'archived'] as const).find((view) => view === new URLSearchParams(projectQuery).get('view'));
   const addOpen = new URLSearchParams(projectQuery).get('add') === '1';
-  const reportTitle = (name: string) => setTitle({ path, name });
-  const recordName = title.path === path ? title.name : '';
+  // Keyed by the path without its query, so the name stays while a project changes tab (VM-005-FR-013).
+  const reportTitle = (name: string) => setTitle({ path: projectPath, name });
+  const recordName = title.path === projectPath ? title.name : '';
   const vendorsCrumb = { label: 'Vendors', href: '#/vendors' };
   const trail = vendorId && recordName ? [vendorsCrumb, { label: recordName }]
     : projectId && recordName ? [{ label: 'Projects', href: '#/projects' }, { label: recordName }]
@@ -125,46 +130,60 @@ function App() {
         : projectPath === '/vendor-imports' ? [vendorsCrumb, { label: 'Import history' }]
           : null;
 
+  const closeMenuOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !menuOpen) return;
+    setMenuOpen(false);
+    menuButton.current?.focus();
+  };
+
   return (
     <div className="app">
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">VM</span>
-          <span>Vendor Management</span>
-        </div>
-        <nav className="main-nav" aria-label="Main">
+      <header className={`topnav${menuOpen ? ' menu-open' : ''}`} onKeyDown={closeMenuOnEscape}>
+        <a className="brand" href="#/dashboard">
+          {/* The ICON wordmark from the screenshots, until ICON supplies brand files (DEC-05, SET-26). */}
+          <span className="brand-mark" aria-hidden="true">I</span>
+          <span>ICON</span>
+        </a>
+        <button
+          type="button"
+          ref={menuButton}
+          className="menu-button"
+          aria-expanded={menuOpen}
+          aria-controls="main-nav"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          Menu
+        </button>
+        <nav id="main-nav" className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="Main">
           {SECTIONS.filter((section) => !section.adminOnly || me.role === 'ADMINISTRATOR').map((section) => (
             <a
               key={section.href}
               href={section.href}
+              onClick={() => setMenuOpen(false)}
               aria-current={section.owns.some((owned) => projectPath === owned || projectPath.startsWith(`${owned}/`)) ? 'page' : undefined}
             >
               {section.label}
             </a>
           ))}
         </nav>
-      </aside>
-      <div className="workspace">
-      <header className="topbar">
-        {trail ? <Breadcrumbs trail={trail} /> : null}
         <GlobalSearch />
         {/* Signing out unmounts every page, so the next person's pages load their own data (US5-4). */}
         <ProfileMenu me={me} onSignedOut={(from) => { setSwitchedFrom(from ?? ''); setMe(null); }} />
       </header>
+      {trail ? <div className="crumb-bar"><Breadcrumbs trail={trail} /></div> : null}
       <div className="notice-region" role="status" aria-live="polite">{notice ? <p className="success-message">{notice}</p> : null}</div>
-      <main className="content">
+      <main className={trail ? 'content has-crumbs' : 'content'}>
       {path.startsWith('/vendors/') && vendorId ? <VendorDetail id={vendorId} onTitle={reportTitle} /> : null}
       {projectPath === '/vendors' ? <Vendors key={projectQuery} add={addOpen} view={listView} openVendor={(id) => { window.location.hash = `/vendors/${id}`; }} /> : null}
       {path === '/vendors/import' ? <VendorImport /> : null}
       {projectPath === '/vendor-imports' ? <VendorImports key={importRunId ?? ''} runId={importRunId} /> : null}
-      {path === '/dashboard' ? <Dashboard /> : null}
-      {projectPath.startsWith('/projects/') && projectId ? <ProjectDetail key={`${projectId}:${focusItemId ?? ''}`} id={projectId} itemId={focusItemId} onTitle={reportTitle} /> : null}
+      {path === '/dashboard' ? <Dashboard name={me.name} /> : null}
+      {projectPath.startsWith('/projects/') && projectId ? <ProjectDetail key={`${projectId}:${focusItemId ?? ''}`} id={projectId} itemId={focusItemId} tab={projectTab} onTitle={reportTitle} /> : null}
       {projectPath === '/projects' ? <Projects key={projectQuery} status={projectStatus} progress={projectProgress} add={addOpen} view={listView} openProject={(id) => { window.location.hash = `/projects/${id}`; }} /> : null}
       {projectPath === '/client-advances' ? <ClientAdvances scope={advanceScope} /> : null}
       {path === '/staff' ? <StaffPage currentUserId={me.id} /> : null}
       {path === '/profile' ? <ProfilePage me={me} onChanged={setMe} /> : null}
       </main>
-      </div>
     </div>
   );
 }

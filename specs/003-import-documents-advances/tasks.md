@@ -49,6 +49,13 @@ None. Existing import, document and advance code is kept.
 
 - [ ] T009 Run lint, typecheck, `npm test` and the quickstart; `graphify update .`; `converge`
 
+## Phase 8: Screenshot match (SET-26, 2026-12-02)
+
+**Purpose**: any screen this module adds or changes looks exactly like the screenshots (FR-028).
+
+- [ ] T037 Mock-ups of any new or changed screen without a screenshot approved by the Product Owner before it is built (VM-005-FR-042)
+- [ ] T038 Import tables to `123103`, documents to `123224`, the client advances list to `122809`, with no dead space; side-by-side images in `verification.md` signed off by the Product Owner (FR-028, VM-005-FR-043)
+
 ## Dependencies & execution order
 
 - US-01 to US-03 are independent verification work. US-04 needs VM-001's completion date (VM-001 tasks T035, T036).

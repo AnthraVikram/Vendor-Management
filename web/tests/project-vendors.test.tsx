@@ -51,7 +51,7 @@ function mockFetch(body: unknown) {
 describe('project vendors', () => {
   it('shows each vendor with contact details, categories and its role, linked to the profile (US1-3, US1-4)', async () => {
     mockFetch(project([sharma, rao]));
-    render(<ProjectDetail id="p1" />);
+    render(<ProjectDetail id="p1" tab="vendors" />);
     const section = await screen.findByRole('region', { name: 'Vendors' });
     const name = within(section).getByRole('link', { name: 'Sharma Interiors' });
     expect(name).toHaveAttribute('href', '#/vendors/v1');
@@ -70,14 +70,14 @@ describe('project vendors', () => {
 
   it('says when no vendors are assigned (FR-031)', async () => {
     mockFetch(project([]));
-    render(<ProjectDetail id="p1" />);
+    render(<ProjectDetail id="p1" tab="vendors" />);
     const section = await screen.findByRole('region', { name: 'Vendors' });
     expect(within(section).getByText('No vendors are assigned to this project yet')).toBeInTheDocument();
   });
 
   it('uses plain wording with no mention of links (NFR-005, FR-031)', async () => {
     mockFetch(project([sharma]));
-    render(<ProjectDetail id="p1" />);
+    render(<ProjectDetail id="p1" tab="vendors" />);
     const section = await screen.findByRole('region', { name: 'Vendors' });
     expect(within(section).getByRole('button', { name: 'Remove from project' })).toBeInTheDocument();
     expect(within(section).getByRole('heading', { name: 'Assign a vendor' })).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe('project vendors', () => {
   it('confirms removing a vendor from the project (FR-026)', async () => {
     const notices = collectNotices();
     mockFetch(project([sharma]));
-    render(<ProjectDetail id="p1" />);
+    render(<ProjectDetail id="p1" tab="vendors" />);
     const section = await screen.findByRole('region', { name: 'Vendors' });
     await userEvent.click(within(section).getByRole('button', { name: 'Remove from project' }));
     // Superseded (Feature 005 FR-043, T042): removing a vendor from the project asks first.
@@ -117,7 +117,7 @@ describe('focus after removing a vendor from the project (NFR-003, T048 O1)', ()
   }
 
   async function openRemoval() {
-    render(<ProjectDetail id="p1" />);
+    render(<ProjectDetail id="p1" tab="vendors" />);
     const section = await screen.findByRole('region', { name: 'Vendors' });
     const button = within(section).getByRole('button', { name: 'Remove from project' });
     await userEvent.click(button);
@@ -155,7 +155,7 @@ describe('project vendors assignment status (US3)', () => {
       ...sharma, id: `l${index}`, vendor_id: `v${index}`, vendor_name: `Vendor ${index}`, assignment_status: status,
     }));
     mockFetch(project(links));
-    render(<ProjectDetail id="p1" />);
+    render(<ProjectDetail id="p1" tab="vendors" />);
     const section = await screen.findByRole('region', { name: 'Vendors' });
     statuses.forEach(([, label], index) => {
       const card = within(section).getByRole('link', { name: `Vendor ${index}` }).closest('article')!;
@@ -180,7 +180,7 @@ describe('project past vendors (US4)', () => {
 
   it('lists past vendors apart from current ones, newest removal first, read-only (US4-3, US4-8, FR-013a)', async () => {
     mockFetch({ ...project([sharma]), past_links: pastLinks });
-    render(<ProjectDetail id="p1" />);
+    render(<ProjectDetail id="p1" tab="vendors" />);
     const past = await screen.findByRole('region', { name: 'Past vendors' });
     const names = within(past).getAllByRole('link').map((link) => link.textContent);
     expect(names).toEqual(['Gone Tiles', 'Old Joinery']);
@@ -202,7 +202,7 @@ describe('project past vendors (US4)', () => {
 
   it('says when there are no past vendors', async () => {
     mockFetch({ ...project([sharma]), past_links: [] });
-    render(<ProjectDetail id="p1" />);
+    render(<ProjectDetail id="p1" tab="vendors" />);
     const past = await screen.findByRole('region', { name: 'Past vendors' });
     expect(within(past).getByText('No past vendors')).toBeInTheDocument();
   });

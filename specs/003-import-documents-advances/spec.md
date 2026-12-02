@@ -26,6 +26,12 @@ Staff bring vendors in from spreadsheets, keep documents on vendors and projects
 
 VM-003 presents and submits advance information. VM-006 determines the financial result.
 
+## Clarifications
+
+### Session 2026-12-02
+
+- Q: Must the screens of this module look like the uploaded POC screenshots? → A: Yes, exactly. Every screen this module adds or changes follows VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043: it matches its screenshot in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`) at the screenshot's width, has no dead space and fits the screen, and a screen without a screenshot is approved by the Product Owner as a mock-up before it is built.
+
 ## 2. Roles and permissions
 
 | Action | Administrator | Office Team | Accountant |
@@ -203,6 +209,9 @@ Documents attached directly to a vendor and not to a project MUST be retained fo
 
 **VM-003-FR-027 — Undetermined document classification**  
 Until document classification rules are formally defined, every document MUST be retained. No document may be automatically removed on the assumption that it is ordinary, financial or legal.
+
+**VM-003-FR-028 — Screenshot match**  
+Every screen this module adds or changes MUST look like the uploaded POC screenshots in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`), as VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043 define: an exact match at the screenshot's width where a screenshot exists, no dead space, and Product Owner approval of a mock-up before any screen without a screenshot is built. A screen is not complete until its side-by-side comparison is signed off by the Product Owner.
 
 ## 6. Key entities
 

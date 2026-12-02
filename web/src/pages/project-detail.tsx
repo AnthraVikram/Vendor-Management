@@ -12,6 +12,7 @@ import { Skeleton } from '../ui/skeleton';
 import { notify } from '../notify';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { useUnsavedGuard } from '../ui/unsaved-guard';
+import { LoadFailure } from '../ui/load-failure';
 
 interface LinkRow {
   id: string;
@@ -98,9 +99,10 @@ function SchedulePricing({ scheduleId, version, onChanged }: { scheduleId: strin
   const [pricing, setPricing] = useState<SchedulePricingData | null>(null);
   const [error, setError] = useState('');
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     api<SchedulePricingData>(`/api/schedules/${scheduleId}`).then(setPricing).catch((caught: Error) => setError(caught.message));
-  }, [scheduleId, version]);
+  }, [scheduleId, version, attempt]);
 
   async function clear(path: 'price/clear' | 'costing-sheet/clear') {
     setError('');
@@ -112,7 +114,7 @@ function SchedulePricing({ scheduleId, version, onChanged }: { scheduleId: strin
     }
   }
 
-  if (!pricing) return error ? <p className="error">{error}</p> : <Skeleton label="Loading pricing" rows={2} />;
+  if (!pricing) return error ? <LoadFailure message={error} onRetry={() => { setError(''); setAttempt((count) => count + 1); }} /> : <Skeleton label="Loading pricing" rows={2} />;
   return (
     <div className="grid schedule-pricing">
       <div className="pricing-current">
@@ -123,7 +125,7 @@ function SchedulePricing({ scheduleId, version, onChanged }: { scheduleId: strin
             <a href={`/api/schedules/${scheduleId}/costing-sheets/${pricing.current_file.id}`}>Open costing sheet</a>
           </p>
         ) : null}
-        {!pricing.current_price && !pricing.current_file ? <span className="status-badge status-muted">Unpriced</span> : null}
+        {!pricing.current_price && !pricing.current_file ? <span className="status-badge tone-neutral">Unpriced</span> : null}
         {pricing.pricing_mode === 'FIXED' ? <button type="button" className="secondary small" onClick={() => clear('price/clear')}>Clear price</button> : null}
         {pricing.pricing_mode === 'FILE' ? <button type="button" className="secondary small" onClick={() => clear('costing-sheet/clear')}>Clear costing sheet</button> : null}
       </div>
@@ -341,7 +343,45 @@ function EditProjectForm({ project, onSaved }: { project: ProjectDetailData; onS
 }
 
 // onTitle passes the project's name to the breadcrumbs (Feature 005 FR-038).
-export function ProjectDetail({ id, itemId, onTitle }: { id: string; itemId?: string; onTitle?: (name: string) => void }) {
+// VM-005-FR-013 (T011): the project's existing areas as labelled tabs under a summary header. The tab is part of the
+// address (`?tab=`), so it survives a reload and can be linked to; a link to a timeline item opens the Timeline tab.
+// VM-002 adds the Board as the first and default tab when it builds it (SET-17).
+const AREAS = [
+  ['overview', 'Overview'],
+  ['sections', 'Sections'],
+  ['vendors', 'Vendors'],
+  ['schedules', 'Schedules'],
+  ['finance', 'Client finance'],
+  ['documents', 'Documents'],
+  ['timeline', 'Timeline'],
+  ['history', 'History'],
+] as const;
+export type ProjectArea = (typeof AREAS)[number][0];
+
+export function projectArea(tab?: string, itemId?: string): ProjectArea {
+  return AREAS.find(([area]) => area === tab)?.[0] ?? (itemId ? 'timeline' : 'overview');
+}
+
+// The figures that exist today (Feature 004 FR-009a); VM-002 and VM-004 add milestones completed and overdue milestones.
+// The side card of screenshot 123028, with the approved project figures as label and value rows (FR-013, SET-26).
+function ProjectSummary({ project }: { project: ProjectDetailData }) {
+  const overdue = project.overdue_count ?? 0;
+  return (
+    <aside className="card project-side">
+      <h2>Project summary</h2>
+      <dl className="project-summary" aria-label="Project summary">
+        {project.progress ? <div className="kv"><dt>Progress</dt><dd><ProgressMeter progress={project.progress} /></dd></div> : null}
+        {project.health ? <div className="kv"><dt>Health</dt><dd><HealthBadge health={project.health} /></dd></div> : null}
+        <div className="kv"><dt>Overdue</dt><dd>{overdue > 0 ? `${overdue} overdue ${overdue === 1 ? 'item' : 'items'}` : 'No overdue items'}</dd></div>
+        <div className="kv"><dt>Start date</dt><dd>{project.start_date ? formatDate(project.start_date) : <NotSet />}</dd></div>
+        <div className="kv"><dt>Expected completion</dt><dd>{project.expected_completion_date ? formatDate(project.expected_completion_date) : <NotSet />}</dd></div>
+      </dl>
+    </aside>
+  );
+}
+
+export function ProjectDetail({ id, itemId, tab, onTitle }: { id: string; itemId?: string; tab?: string; onTitle?: (name: string) => void }) {
+  const area = projectArea(tab, itemId);
   const [project, setProject] = useState<ProjectDetailData | null>(null);
   const [vendors, setVendors] = useState<VendorOption[]>([]);
   const [vendorId, setVendorId] = useState('');
@@ -412,20 +452,19 @@ export function ProjectDetail({ id, itemId, onTitle }: { id: string; itemId?: st
     load();
   }
 
-  if (!project) return error ? <p className="error">{error}</p> : <Skeleton label="Loading project" rows={6} />;
+  if (!project) return error ? <LoadFailure message={error} onRetry={() => { setError(''); load(); }} /> : <Skeleton label="Loading project" rows={6} />;
   const vendorName = (vendorIdOfSchedule: string) => project.links.find((link) => link.vendor_id === vendorIdOfSchedule)?.vendor_name;
   return (
     <section className="grid">
       <header className="page-header">
         <div className="page-title">
-          <p className="eyebrow">Project</p>
           <h1>{project.name}</h1>
-          <div className="page-meta">
-            <ProjectStatusBadge status={project.status} />
-            {project.archived ? <ArchivedBadge /> : null}
-          </div>
+          {/* Screenshot 123028: one line of facts under the title. */}
+          <p className="page-subtitle">{[project.client_name, project.site_location, project.expected_completion_date ? `Expected completion ${formatDate(project.expected_completion_date)}` : null].filter(Boolean).join(' · ') || 'No client, site or completion date yet'}</p>
         </div>
         <div className="page-actions">
+          <ProjectStatusBadge status={project.status} />
+          {project.archived ? <ArchivedBadge /> : null}
           <button type="button" className={project.archived ? 'secondary' : 'danger'} onClick={() => (project.archived ? setArchived(false) : setConfirmArchive(true))}>
             {project.archived ? 'Restore project' : 'Archive project'}
           </button>
@@ -445,16 +484,30 @@ export function ProjectDetail({ id, itemId, onTitle }: { id: string; itemId?: st
         }}
       />
 
-      <ProjectOverview project={project} />
-      {/* Keyed by the load count, so the form shows the saved values after every reload. */}
-      <EditProjectForm key={version} project={project} onSaved={load} />
+      <nav className="project-tabs" aria-label="Project areas">
+        {AREAS.map(([key, label]) => (
+          <a key={key} href={`#/projects/${id}?tab=${key}`} aria-current={area === key ? 'page' : undefined}>{label}</a>
+        ))}
+      </nav>
+      <div className="project-body">
+      <div className="project-main">
 
-      <ProjectSections
+      {area === 'overview' ? (
+        <>
+          <ProjectOverview project={project} />
+          {/* Keyed by the load count, so the form shows the saved values after every reload. */}
+          <EditProjectForm key={version} project={project} onSaved={load} />
+        </>
+      ) : null}
+
+      {area === 'sections' ? <ProjectSections
         project={{ ...project, sections: project.sections ?? [], removed_sections: project.removed_sections ?? [], sections_version: project.sections_version ?? '' }}
         vendors={vendors}
         onChanged={load}
-      />
+      /> : null}
 
+      {area === 'vendors' ? (
+      <>
       <section className="section" aria-labelledby="project-vendors-heading">
         <div className="section-heading">
           <div>
@@ -488,7 +541,8 @@ export function ProjectDetail({ id, itemId, onTitle }: { id: string; itemId?: st
         <ConfirmDialog
           open={removingLink !== null}
           title={`Remove ${removingLink?.vendor_name ?? ''} from ${project.name}?`}
-          message={`${removingLink?.vendor_name ?? ''} will be taken off this project and off every section of it. The assignment is kept under Past vendors with its history.`}
+          // VM-005-FR-020: the removal's actual consequence today (links route); VM-004 restates it for milestones.
+          message={`${removingLink?.vendor_name ?? ''} will be taken off this project and off every section of it. Its schedules on this project are archived and it stops being responsible for its timeline items. Nothing is deleted: the assignment is kept under Past vendors with its history.`}
           confirmLabel="Remove from project"
           danger
           onCancel={() => setRemovingLink(null)}
@@ -538,7 +592,10 @@ export function ProjectDetail({ id, itemId, onTitle }: { id: string; itemId?: st
           </ul>
         ) : <p className="empty">No past vendors</p>}
       </section>
+      </>
+      ) : null}
 
+      {area === 'schedules' ? (
       <div className="section">
         <div className="section-heading">
           <div>
@@ -590,24 +647,31 @@ export function ProjectDetail({ id, itemId, onTitle }: { id: string; itemId?: st
           </form>
         </div>
       </div>
+      ) : null}
       {/* Feature 006 FR-043: the Client finance area replaces the Client advances section in place. */}
-      <ClientFinanceArea projectId={id} version={version} />
-      <DocumentsSection parent="projects" parentId={id} parentArchived={project.archived} />
-      <ProjectTimeline
-        projectId={id}
-        linkedVendors={project.links.map((link) => ({ id: link.vendor_id, name: link.vendor_name, archived: link.vendor_archived }))}
-        version={version}
-        itemId={itemId}
-      />
-      {/* Last, as on the vendor page: the record's own history sits below everything it describes. */}
-      <div className="section">
-        <div className="section-heading">
-          <div><h2>History</h2></div>
-          <p>Who created and changed this project</p>
+      {area === 'finance' ? <ClientFinanceArea projectId={id} version={version} /> : null}
+      {area === 'documents' ? <DocumentsSection parent="projects" parentId={id} parentArchived={project.archived} /> : null}
+      {area === 'timeline' ? (
+        <ProjectTimeline
+          projectId={id}
+          linkedVendors={project.links.map((link) => ({ id: link.vendor_id, name: link.vendor_name, archived: link.vendor_archived }))}
+          version={version}
+          itemId={itemId}
+        />
+      ) : null}
+      {area === 'history' ? (
+        <div className="section">
+          <div className="section-heading">
+            <div><h2>History</h2></div>
+            <p>Who created and changed this project</p>
+          </div>
+          <HistoryPanel target="project_id" id={id} label="Project history" />
         </div>
-        <HistoryPanel target="project_id" id={id} label="Project history" />
-      </div>
+      ) : null}
       {error ? <p className="error form-error" role="alert">{error}</p> : null}
+      </div>
+      <ProjectSummary project={project} />
+      </div>
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { formatDate, formatDateTime } from '../time';
 import { Skeleton } from '../ui/skeleton';
 import { STATE_LABELS } from './client-finance/money';
 import { ACTIONS } from './history-panel';
+import { LoadFailure } from '../ui/load-failure';
 
 interface Ref { id: string; name: string }
 interface Entry { project: Ref; item: Ref | null; responsible_label: string }
@@ -64,12 +65,25 @@ const STATUSES: [string, string][] = [
   ['COMPLETED', 'Completed'],
 ];
 
-function Tile({ href, value, label, wide = false, tone }: { href: string; value: string; label: string; wide?: boolean; tone?: string }) {
+interface TileData { key: string; href: string; value: string; label: string }
+
+function Tile({ href, value, label }: Omit<TileData, 'key'>) {
   return (
-    <a className={`card tile${wide ? ' tile-wide' : ''}${tone ? ` tile-${tone}` : ''}`} href={href}>
+    <a className="card tile" href={href}>
       <strong>{value}</strong>
       <span>{label}</span>
     </a>
+  );
+}
+
+// The counts that are not one of the four large tiles, as one line of links (VM-005-FR-041: no second row of tiles).
+function CountLine({ counts }: { counts: TileData[] }) {
+  return (
+    <p className="count-line">
+      {counts.map((count) => (
+        <a key={count.key} href={count.href}><strong>{count.value}</strong> {count.label}</a>
+      ))}
+    </p>
   );
 }
 
@@ -78,34 +92,34 @@ function SummaryTiles() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const load = () => {
+    setError('');
     api<Summary>('/api/dashboard/summary').then(setSummary).catch((caught: Error) => setError(caught.message));
-  }, []);
+  };
+  useEffect(load, []);
 
+  const counts: TileData[] = summary
+    ? [
+        ...(summary.client_advances
+          ? [
+              { key: 'standing', href: '#/client-advances?scope=all', value: `₹${summary.client_advances.standing_total}`, label: summary.client_advances.labels.standing_total },
+              { key: 'month', href: '#/client-advances?scope=month', value: `₹${summary.client_advances.received_this_month}`, label: summary.client_advances.labels.received_this_month },
+            ]
+          : []),
+        ...STATUSES.map(([status, name]) => ({ key: status, href: `#/projects?status=${status}`, value: String(summary.projects[status] ?? 0), label: `${name} projects` })),
+        { key: 'vendors', href: '#/vendors', value: String(summary.vendors.active), label: 'Vendors' },
+        { key: 'archived', href: '#/projects?view=archived', value: String(summary.projects_archived), label: 'Archived projects' },
+      ]
+    : [];
+  // Four large tiles: the client-advance amounts when the server sends them, then active projects and vendors.
+  const large = ['standing', 'month', 'ACTIVE', 'vendors', 'PLANNED', 'COMPLETED'].map((key) => counts.find((count) => count.key === key)).filter((count): count is TileData => Boolean(count)).slice(0, 4);
   return (
     <section className="dashboard-tiles" aria-label="At a glance">
-      {error ? <p className="error form-error" role="alert">{error}</p> : null}
+      {error ? <LoadFailure message={error} onRetry={load} /> : null}
       {summary ? (
         <>
-          {summary.client_advances ? (
-            <div className="tile-group">
-              <p className="tile-group-title">Client advances</p>
-              <div className="tile-row tile-row-money">
-                <Tile wide tone="money" href="#/client-advances?scope=all" value={`₹${summary.client_advances.standing_total}`} label={summary.client_advances.labels.standing_total} />
-                <Tile wide tone="money" href="#/client-advances?scope=month" value={`₹${summary.client_advances.received_this_month}`} label={summary.client_advances.labels.received_this_month} />
-              </div>
-            </div>
-          ) : null}
-          <div className="tile-group">
-            <p className="tile-group-title">Directory and projects</p>
-            <div className="tile-row tile-row-counts">
-              <Tile tone="vendors" href="#/vendors" value={String(summary.vendors.active)} label="Vendors" />
-              {STATUSES.map(([status, name]) => (
-                <Tile key={status} tone={status.toLowerCase().replace('_', '-')} href={`#/projects?status=${status}`} value={String(summary.projects[status] ?? 0)} label={`${name} projects`} />
-              ))}
-              <Tile tone="archived" href="#/projects?view=archived" value={String(summary.projects_archived)} label="Archived projects" />
-            </div>
-          </div>
+          <div className="tile-row">{large.map((count) => <Tile key={count.key} href={count.href} value={count.value} label={count.label} />)}</div>
+          <CountLine counts={counts.filter((count) => !large.includes(count))} />
         </>
       ) : null}
     </section>
@@ -343,42 +357,36 @@ function BusinessOverview() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const load = () => {
+    setError('');
     api<Overview>('/api/dashboard/overview').then(setOverview).catch((caught: Error) => setError(caught.message));
-  }, []);
+  };
+  useEffect(load, []);
 
-  if (error) return <p className="error form-error" role="alert">{error}</p>;
+  if (error) return <LoadFailure message={error} onRetry={load} />;
   // Answers without counts (older servers, other tests' mocks) show nothing rather than a broken section.
   if (!overview) return <Skeleton label="Loading overview" rows={3} />;
   if (!overview.counts) return null;
   return (
     <>
-      <section className="dashboard-counts" aria-label="Business overview">
-        {COUNTS.map((count) => (
-          <a key={count.key} className="card tile" href={count.href}>
-            <strong>{overview.counts[count.key]}</strong>
-            <span>{count.label}</span>
-          </a>
-        ))}
-      </section>
-      <div className="dashboard-grid">
-        <section className="card grid dashboard-panel" aria-labelledby="dashboard-progress">
-          <div className="section-heading">
+        <section className="card grid progress-table" aria-labelledby="dashboard-progress">
+          <div className="panel-heading">
             <h2 id="dashboard-progress">Project progress</h2>
+            {/* The overview counts sit on the heading line rather than as a row of tiles (VM-005-FR-041). */}
+            <section className="overview-counts" aria-label="Business overview">
+              <CountLine counts={COUNTS.map((count) => ({ key: count.key, href: count.href, value: String(overview.counts[count.key]), label: count.label }))} />
+            </section>
             <a href="#/projects">All projects</a>
           </div>
           {overview.progress.length > 0 ? (
-            <ul className="dashboard-list">
+            // A list laid out as table rows (screenshot 122724): project, progress bar, percentage, health.
+            <ul className="dashboard-list progress-rows">
               {overview.progress.map((row) => (
-                <li key={row.id} className="dash-item">
-                  <div className="dash-item-main">
-                    <a href={`#/projects/${row.id}`}>{row.name}</a>
-                    <ProgressMeter progress={{ done: row.done, total: row.total }} />
-                  </div>
-                  <div className="dash-item-side">
-                    <strong>{row.percent}%</strong>
-                    <HealthBadge health={row.health} />
-                  </div>
+                <li key={row.id} className="progress-row">
+                  <a href={`#/projects/${row.id}`}>{row.name}</a>
+                  <ProgressMeter progress={{ done: row.done, total: row.total }} />
+                  <strong className="count">{row.percent}%</strong>
+                  <HealthBadge health={row.health} />
                 </li>
               ))}
             </ul>
@@ -425,43 +433,45 @@ function BusinessOverview() {
             <p className="empty">Nothing has been recorded yet. Changes to vendors and projects appear here.</p>
           )}
         </section>
-      </div>
     </>
   );
 }
 
-export function Dashboard() {
+// Screenshot 122724: "Good morning, <first name>", by the time of day in India Standard Time.
+function greeting(name: string): string {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date()));
+  const part = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  return `Good ${part}, ${name.trim().split(/\s+/)[0]}`;
+}
+
+export function Dashboard({ name }: { name?: string } = {}) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const load = () => {
+    setError('');
     api<DashboardData>('/api/dashboard').then(setData).catch((caught: Error) => setError(caught.message));
-  }, []);
+  };
+  useEffect(load, []);
 
   return (
     <section className="grid dashboard">
       <header className="page-header">
         <div className="page-title">
-          <p className="eyebrow">Overview</p>
-          <h1>Dashboard</h1>
-          <p className="page-subtitle">Client advances, the directory, and project deadlines in one place.</p>
+          <h1>{name ? greeting(name) : 'Dashboard'}</h1>
+          {data ? <p className="page-subtitle">Today · {formatDate(data.today)} · Archived projects and archived items are not shown.</p> : null}
         </div>
         <div className="page-actions">
-          {data ? <span className="today-pill">Today · {formatDate(data.today)}</span> : null}
           <a className="button" href="#/vendors?add=1">Add vendor</a>
           <a className="button" href="#/projects?add=1">Add project</a>
         </div>
       </header>
       <SummaryTiles />
       <BusinessOverview />
-      {data ? (
-        <p className="section-note">Archived projects and archived items are not shown.</p>
-      ) : (
-        error ? <p className="section-note error">{error}</p> : <Skeleton label="Loading dashboard" rows={4} />
-      )}
+      {data ? null : error ? <LoadFailure message={error} onRetry={load} /> : <Skeleton label="Loading dashboard" rows={4} />}
       {data ? <AttentionProjects projects={data.attention_projects ?? []} /> : null}
       {data ? <DeadlineGroups items={data.items ?? []} /> : null}
-      {data ? <div className="dashboard-grid">
+      {data ? <>
         <List
           title="Missing update"
           empty="No missing updates."
@@ -497,7 +507,7 @@ export function Dashboard() {
             </li>
           )}
         />
-      </div> : null}
+      </> : null}
     </section>
   );
 }

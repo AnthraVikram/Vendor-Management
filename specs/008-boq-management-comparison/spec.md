@@ -61,6 +61,10 @@ Owner-approved rules closing four consistency gaps, plus four owner-approved imp
 - Q: Can a BOQ version be edited (DEC-12H)? → A: Draft versions may be edited, saved and re-imported by all three roles. Issuing makes a version immutable; any change after issue creates a new numbered version. Issued versions, quotation revisions, selections, awards, purchase-order handoffs and their history are never overwritten or deleted. Corrections to awarded lines follow DEC-12D.
 - Improvements: (A) lowest and highest rates are marked only among quotations on the same GST basis, within the BOQ line's own unit; nothing is converted. (B) The vendor's confirmation must identify the awarded scope and quantities as well as the exact GST-inclusive agreed amount, and the reviewer confirms both; a full-package quotation alone is not enough for a partial award unless it explicitly covers that award. (C) Awarded, selected-not-committed, unawarded, carried-forward and replacement quantities are shown distinctly. (D) DEC-12D examples are recorded in VM-008-FR-020.
 
+### Session 2026-12-02
+
+- Q: Must the screens of this module look like the uploaded POC screenshots? → A: Yes, exactly. Every screen this module adds or changes follows VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043: it matches its screenshot in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`) at the screenshot's width, has no dead space and fits the screen, and a screen without a screenshot is approved by the Product Owner as a mock-up before it is built.
+
 ## Roles and permissions
 
 Only the three existing roles. Vendors have no accounts; ICON staff record everything.
@@ -213,6 +217,7 @@ All requirements below are deferred. None is approved for implementation until t
 - **VM-008-FR-018** [Owner approval | PRD 6.2]: [NEEDS CLARIFICATION: DEC-10 confirm the decided line fields and unit list against ICON's actual BOQ template before planning]
 - **VM-008-FR-019** [Owner approval | PRD 6.2]: [NEEDS CLARIFICATION: DEC-22 VM-007 purchase-order cancellation and closure rules that govern changes after a purchase order exists, and what happens when the vendor or project is archived during quoting]
 - **VM-008-FR-021** [Owner approval | PRD 6.2, FR-09]: [NEEDS CLARIFICATION: DEC-31 whether the VM-003 import safeguards (file limits, content validation, private preview, single confirmation and expiry, VM-003-FR-001 to FR-008) apply to BOQ and quotation imports under VM-008-FR-010 and FR-013, in full or in part]
+- **VM-008-FR-022** [Clarified 2026-12-02 | PRD FR-16, 7.3]: Every screen this module adds or changes MUST look like the uploaded POC screenshots in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`), as VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043 define: an exact match at the screenshot's width where a screenshot exists, no dead space, and Product Owner approval of a mock-up before any screen without a screenshot is built. A screen is not complete until its side-by-side comparison is signed off by the Product Owner.
 
 ### Key Entities (provisional)
 

@@ -25,6 +25,10 @@ For each project the firm can see what it quoted, what the client approved and o
 - Q: May staff record money received, including advances, before any quotation revision is approved? → A: Option A. Yes, for every receipt type, under the normal entry, verification, rejection, withdrawal and reversal rules. Verified, unreversed receipts count as usual. The balance reads "Not available" until a revision is approved, and no overpayment warning appears until then.
 - Q: Should every receipt type be refused when its date received is later than today? → A: Option A. Yes, for Advance, Stage payment, Final payment and Other alike, using today's date in India Standard Time. This matches current behaviour.
 
+### Session 2026-12-02
+
+- Q: Must the screens of this module look like the uploaded POC screenshots? → A: Yes, exactly. Every screen this module adds or changes follows VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043: it matches its screenshot in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`) at the screenshot's width, has no dead space and fits the screen, and a screen without a screenshot is approved by the Product Owner as a mock-up before it is built.
+
 ## Roles and permissions
 
 Reviewer means Administrator or Accountant.
@@ -242,6 +246,7 @@ Nobody can quietly change financial history.
 - **VM-006-FR-047** [New | PRD 9.2]: The running application's database access MUST NOT be able to change or delete financial records, their decisions, their attachments' records or history entries. Adding entries and every existing operation MUST still work.
 - **VM-006-FR-048** [New | PRD FR-11, 9.2]: Receipt entry and the older advance-only route MUST use one set of rules, the older route staying limited to reviewers. Repeating a submission that carries the same submission identifier MUST NOT create a second record. This confirms existing behaviour as a requirement.
 - **VM-006-FR-049** [New | PRD FR-12, FR-14]: Before a reviewer approves a quotation revision, and separately before a reviewer verifies a client purchase order (including entry verified on entry), the reviewer MUST explicitly confirm that one selected attached document of the required type (Quotation, or Purchase order) shows exactly the amount being approved or verified. The confirmation MUST identify that document and display the amount and currency (Indian rupees) being confirmed. It MUST be recorded in the financial history with the reviewer, time, document reference and confirmed amount, saved together with the approval or verification, and never changed afterwards. Without the confirmation, or when the reviewer indicates the document shows a different amount, the approval or verification MUST be refused and nothing saved. Corrected evidence MUST be attached as a new attachment; the original document and its attachment history MUST stay. The check is manual: no OCR, automatic document reading or automatic amount matching.
+- **VM-006-FR-050** [Clarified 2026-12-02 | PRD FR-16, 7.3]: Every screen this module adds or changes MUST look like the uploaded POC screenshots in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`), as VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043 define: an exact match at the screenshot's width where a screenshot exists, no dead space, and Product Owner approval of a mock-up before any screen without a screenshot is built. A screen is not complete until its side-by-side comparison is signed off by the Product Owner.
 
 ### Key Entities
 

@@ -58,7 +58,7 @@ describe('profile menu (US7)', () => {
     await renderShell('OFFICE_TEAM');
     const button = await profileButton();
     // The app's top bar, not a page header (jsdom gives page headers inside <main> the banner role too).
-    expect(button.closest('header')).toHaveClass('topbar');
+    expect(button.closest('header')).toHaveClass('topnav'); // VM-005-FR-006: the top navigation bar
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
 
@@ -150,6 +150,8 @@ describe('switching user (US5-3, US5-4, FR-032)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Switch user' }));
     const dialog = screen.getByRole('dialog', { name: 'Switch user?' });
     expect(dialog).toHaveTextContent('Asha Admin will be signed out');
+    // VM-005-FR-020 (T016): the Switch user confirmation says what happens.
+    expect(dialog).toHaveTextContent('the current session ends and the sign-in screen opens');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(logoutCalls(fetchMock)).toHaveLength(0);
     expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();

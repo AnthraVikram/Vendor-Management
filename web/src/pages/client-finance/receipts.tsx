@@ -1,4 +1,5 @@
 import { FormEvent, useRef, useState } from 'react';
+import { StatusPill } from '../../badges';
 import { api, ApiError } from '../../api/client';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { formatDate, formatDateTime } from '../../time';
@@ -195,7 +196,7 @@ function ReceiptItem({ receipt, data, role, meId, onChanged }: { receipt: Receip
         </div>
         <div className="advance-money">
           <p className="advance-amount">{inclGst(receipt.amount)}</p>
-          <span className="status-badge">{STATE_LABELS[receipt.state]}</span>
+          <StatusPill status={receipt.state} label={STATE_LABELS[receipt.state]} />
         </div>
       </div>
       <p className="meta">

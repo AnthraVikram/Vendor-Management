@@ -42,7 +42,7 @@ Keep the vendor and project directories, search and history working as built, an
 | IV Security | Pass. bcrypt for passwords; OTPs stored only as hashes; server-side checks and validation; profile pictures served only through an authenticated route |
 | V Tests and done | Pass. Every acceptance scenario and the spec §11 list map to Vitest and Supertest tests |
 | VI Simplicity | Pass. In-memory throttle for one process (ASM-03); nothing built for deferred modules |
-| VII Visual reference | Applied through VM-005 (sign-in, invitation and staff screens) |
+| VII Visual reference | Applied through VM-005 (sign-in, invitation and staff screens), matched exactly to the screenshots (FR-073; SET-26) |
 | VIII Preserve | Pass. Existing accounts, passwords, roles, sessions rules and directories kept; the transition follows SET-14 |
 
 ## Project Structure
@@ -88,6 +88,12 @@ api/tests/api, api/tests/unit, web/tests
 5. **Existing-staff transition** (SET-14, §15.1): data migration, sign-in gate to verification, and the gate on sessions opened before the upgrade.
 6. **Emergency recovery support**: operator script for contact correction and password reset (DEC-24(a), DEC-25.4), forced change (FR-072), history with the system actor for both events (DEC-27, SET-20).
 7. **Directories and history**: verify FR-042 to FR-068 against existing tests; measure FR-059. The directory figures in FR-056 (vendor count, progress, health, overdue count, earliest open deadline) are supplied by VM-004-FR-031 from VM-002 data; they are verified in VM-004's pull request, and this module checks only that the directory shows them.
+
+## Screenshot match (SET-26)
+
+**Rule (SET-26, 2026-12-02)**: every screen MUST look like the uploaded POC screenshots in `docs/images/`: an exact match at the screenshot's width (1150 pixels), no dead space and the screenshots' density (VM-005-FR-005, FR-041). Only unapproved features are left out (the layout closes up), real data differs, and formats another approved specification requires are kept; any other difference needs the Product Owner's written approval before it is built. A screen without a screenshot is approved as a mock-up before it is built (VM-005-FR-042). A screen is complete only when its side-by-side comparison is signed off (VM-005-FR-043).
+
+**This module's screens**: sign-in, forgot-password and invitation acceptance match `122618`; staff and invitations match `122654`; the profile page has no screenshot and follows its approved mock-up. VM-001 is built; these screens are brought to the screenshots in the VM-005 pull request (VM-005 T029, T033, T034) and signed off there (FR-073).
 
 ## Dependencies
 

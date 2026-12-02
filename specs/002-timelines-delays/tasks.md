@@ -104,6 +104,14 @@ description: "Task list for VM-002 Timelines & Delays"
 - [ ] T033 Run lint, typecheck, `npm test`, Playwright and the quickstart; `graphify update .`; `converge`
 - [ ] T034 Update `api/prisma/seed.ts` to create sample milestones, tasks (including a standalone task, an overdue milestone and a milestone with several vendors), milestone schedules and task-status history instead of legacy timeline items, safe to run again; update `api/tests/api/seed.test.ts` (VM-PILOT-FR-002)
 
+## Phase 17: Screenshot match (SET-26, 2026-12-02)
+
+**Purpose**: build this module's screens to look exactly like the screenshots (FR-063). T035 comes before T013 and T019.
+
+- [ ] T035 GATE: mock-ups of the Kanban board (desktop and 390 pixels) and the list/timeline view, built from `123028`'s layout with VM-005's board components, approved by the Product Owner before T013 and T019 start (VM-005-FR-042)
+- [ ] T036 Build the board, list/timeline view, milestone and task forms and schedule and pricing tables to their screenshots (`123028`, `122900`, `123103`) or approved mock-ups, with no dead space (VM-005-FR-041) in `web/src/pages/`
+- [ ] T037 Side-by-side images at 1150 and 390 pixels in `verification.md` using VM-005's capture, signed off by the Product Owner (FR-063, VM-005-FR-043)
+
 ## Dependencies & execution order
 
 - Phase 2 blocks every story. US-03 needs T005; US-04 and US-05 need T003. Phase 15 runs after the schema and rules (Phases 2 to 14) and before the pull request.

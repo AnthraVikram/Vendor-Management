@@ -24,12 +24,13 @@ async function renderAppAs(role: string) {
   return within(nav).getAllByRole('link').map((link) => link.textContent);
 }
 
+// VM-005-FR-006 supersedes the order: Dashboard, Projects, Vendors, then Staff for Administrators.
 describe('main navigation by role', () => {
   it('shows the Staff link to an administrator', async () => {
-    expect(await renderAppAs('ADMINISTRATOR')).toEqual(['Dashboard', 'Vendors', 'Projects', 'Staff']);
+    expect(await renderAppAs('ADMINISTRATOR')).toEqual(['Dashboard', 'Projects', 'Vendors', 'Staff']);
   });
 
   it.each(['OFFICE_TEAM', 'ACCOUNTANT'])('hides the Staff link from %s', async (role) => {
-    expect(await renderAppAs(role)).toEqual(['Dashboard', 'Vendors', 'Projects']);
+    expect(await renderAppAs(role)).toEqual(['Dashboard', 'Projects', 'Vendors']);
   });
 });

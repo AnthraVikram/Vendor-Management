@@ -42,7 +42,7 @@ Keep project links, past links, sections and section assignments as built, and m
 | IV Security | Pass. Money withheld on the server under VM-006 rules |
 | V Tests and done | Pass. Spec test scenarios mapped; superseded tests replaced and named |
 | VI Simplicity | Pass. Figures derived on read |
-| VII Visual reference | Pass. Changed dashboard screens are built here to VM-005's rules and compared with screenshot 122724 (SET-17) |
+| VII Visual reference | Pass. Changed dashboard screens are built here to VM-005's rules and match screenshot 122724 exactly (FR-033; SET-17, SET-26) |
 | VIII Preserve | Pass. Links, sections and blueprint behaviour kept; superseded item behaviour replaced as approved |
 
 ## Project Structure
@@ -80,6 +80,12 @@ web/src/pages/dashboard.tsx, project-detail.tsx, vendor-detail.tsx
 **Merge timing (SET-23)**: the preparatory link and section verification in phase 1 may happen earlier, on the VM-004 branch. The VM-004 pull request MUST merge immediately after VM-002, with no pilot deployment between them.
 
 Changed dashboard and overview screens are built in this pull request to VM-005's rules (VM-005-FR-029, FR-038; SET-17).
+
+## Screenshot match (SET-26)
+
+**Rule (SET-26, 2026-12-02)**: every screen MUST look like the uploaded POC screenshots in `docs/images/`: an exact match at the screenshot's width (1150 pixels), no dead space and the screenshots' density (VM-005-FR-005, FR-041). Only unapproved features are left out (the layout closes up), real data differs, and formats another approved specification requires are kept; any other difference needs the Product Owner's written approval before it is built. A screen without a screenshot is approved as a mock-up before it is built (VM-005-FR-042). A screen is complete only when its side-by-side comparison is signed off (VM-005-FR-043).
+
+**This module's screens**: the dashboard matches `122724` (one row of figure tiles, the projects table, panels sized to content; the milestone groups and "no overdue milestones" message sit in the panels row); the project overview header matches `123028`; vendor detail has no screenshot and follows its approved mock-up (FR-033).
 
 ## Dependencies
 

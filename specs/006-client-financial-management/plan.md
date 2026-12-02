@@ -42,7 +42,7 @@ Prove the existing client finance rules and figures, and add the three approved 
 | IV Security | Pass. Server checks per the permissions table; restricted database account added |
 | V Tests and done | Pass. Calculation cases, every permission cell, concurrency, repeat submission, restricted account |
 | VI Simplicity | Pass. The restricted account is access rights plus one script, no triggers |
-| VII Visual reference | Pass. New finance screens are built here to VM-005's rules (SET-17) |
+| VII Visual reference | Pass. New finance screens are built here to VM-005's rules and match screenshot 123103 exactly (FR-050; SET-17, SET-26) |
 | VIII Preserve | Pass. Existing records and totals unchanged; superseded assertions named (SC-005) |
 
 ## Project Structure
@@ -77,6 +77,12 @@ web/src/pages/client-finance/                       # confirmation step, built t
 4. Restricted database account (FR-047) with its explicit update and delete allowlist and default-deny for everything else ([research.md](research.md) R-02), and its tests; deployment applies it (VM-PILOT-FR-006).
 
 The confirmation step and the "Needs closing" list are built in this pull request to VM-005's rules (VM-005-FR-003, FR-020, FR-040; SET-17).
+
+## Screenshot match (SET-26)
+
+**Rule (SET-26, 2026-12-02)**: every screen MUST look like the uploaded POC screenshots in `docs/images/`: an exact match at the screenshot's width (1150 pixels), no dead space and the screenshots' density (VM-005-FR-005, FR-041). Only unapproved features are left out (the layout closes up), real data differs, and formats another approved specification requires are kept; any other difference needs the Product Owner's written approval before it is built. A screen without a screenshot is approved as a mock-up before it is built (VM-005-FR-042). A screen is complete only when its side-by-side comparison is signed off (VM-005-FR-043).
+
+**This module's screens**: finance tables match `123103`; the document amount confirmation step is a dialog with no screenshot and follows its approved mock-up; the "Needs closing" list matches `122809`; exact amounts stay (DEV-08) (FR-050).
 
 ## Dependencies
 

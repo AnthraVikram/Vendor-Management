@@ -42,7 +42,7 @@ Prove the existing vendor import, documents and client advance journey against t
 | IV Security | Pass. Authenticated document route; content checks; private previews |
 | V Tests and done | Pass. Spec §10 list mapped to tests |
 | VI Simplicity | Pass. Retention start is one derived function, no stored column, no clean-up job |
-| VII Visual reference | Import and document pages by VM-005 |
+| VII Visual reference | Import and document pages by VM-005, matched exactly to the screenshots (FR-028; SET-26) |
 | VIII Preserve | Pass. Behaviour kept; the seven-year rule is replaced as approved (FR-021) |
 
 ## Project Structure
@@ -72,6 +72,12 @@ api/tests, web/tests
 
 1. Map every acceptance scenario and spec §10 item to existing tests; add missing ones (archived-vendor phone duplicates, alternate phone, every file type mismatch, route parity for reviewers, Office Team refusal on the older route).
 2. Add the retention-start function and its tests, using VM-001's completion date.
+
+## Screenshot match (SET-26)
+
+**Rule (SET-26, 2026-12-02)**: every screen MUST look like the uploaded POC screenshots in `docs/images/`: an exact match at the screenshot's width (1150 pixels), no dead space and the screenshots' density (VM-005-FR-005, FR-041). Only unapproved features are left out (the layout closes up), real data differs, and formats another approved specification requires are kept; any other difference needs the Product Owner's written approval before it is built. A screen without a screenshot is approved as a mock-up before it is built (VM-005-FR-042). A screen is complete only when its side-by-side comparison is signed off (VM-005-FR-043).
+
+**This module's screens**: import preview and history tables match `123103`; documents match the cards of `123224`; the client advances list matches `122809`; screens this module adds without a screenshot follow mock-ups approved before they are built (FR-028).
 
 ## Dependencies
 

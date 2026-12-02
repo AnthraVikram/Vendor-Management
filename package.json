@@ -16,7 +16,8 @@
     "typecheck": "npm run typecheck -w api && npm run typecheck -w web",
     "test": "npm run test -w api && npm run test -w web && npm run test:scripts",
     "test:scripts": "vitest run --dir scripts",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "e2e": "npm run e2e -w web"
   },
   "devDependencies": {
     "concurrently": "^9.2.5",

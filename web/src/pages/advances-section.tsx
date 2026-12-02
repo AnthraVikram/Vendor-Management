@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { StatusPill } from '../badges';
 import { api, ApiError } from '../api/client';
 import { HistoryPanel } from './history-panel';
 import { formatDate, formatDateTime } from '../time';
@@ -218,7 +219,7 @@ export function AdvancesSection({ projectId, version = 0 }: { projectId: string;
                   </div>
                   <div className="advance-money">
                     <p className="advance-amount">{rupees(advance.amount)}</p>
-                    {advance.reversal ? <span className="status-badge status-reversed">Reversed</span> : <span className="status-badge status-active">Standing</span>}
+                    {advance.reversal ? <StatusPill status="REVERSED" label="Reversed" /> : <StatusPill status="STANDING" label="Standing" />}
                   </div>
                 </div>
                 <p className="meta">Recorded by {advance.created_by.name} · {formatDateTime(advance.created_at)}</p>

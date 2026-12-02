@@ -64,6 +64,14 @@ description: "Task list for VM-004 Dashboard & Vendor/Project Visibility"
 - [ ] T022 Measure the dashboard at 200 active projects (technical recommendation) in `api/tests/api/performance.test.ts`
 - [ ] T023 Run lint, typecheck, `npm test`, Playwright for the changed screens and the quickstart; `graphify update .`; `converge`
 
+## Phase 8: Screenshot match (SET-26, 2026-12-02)
+
+**Purpose**: this module's screens look exactly like the screenshots (FR-033). T024 comes before T007, T011 and T019.
+
+- [ ] T024 GATE: mock-ups of the vendor detail changes and of where the milestone groups and "no overdue milestones" message sit in the `122724` layout, approved by the Product Owner before T007, T011 and T019 start (VM-005-FR-042)
+- [ ] T025 Build the dashboard to `122724` (at 1280 by 800 the tiles and the top of the table show without scrolling), the project overview header to `123028` and vendor detail to its mock-up, with no dead space (VM-005-FR-041, SC-006)
+- [ ] T026 Side-by-side images at 1150 and 390 pixels in `verification.md`, signed off by the Product Owner (FR-033, VM-005-FR-043)
+
 ## Dependencies & execution order
 
 - US-02 needs nothing new and can start first. US-01, US-03 and US-04 need VM-002 merged.

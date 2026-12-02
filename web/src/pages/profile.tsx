@@ -1,6 +1,8 @@
 import { FormEvent, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { Avatar } from '../ui/avatar';
+import { ConfirmDialog } from '../ui/confirm-dialog';
+import { ChangePasswordForm } from '../ui/change-password';
 import { ContactVerifier } from '../ui/contact-verifier';
 import { ROLE_NAMES, type Me } from '../ui/profile-menu';
 import { useUnsavedGuard } from '../ui/unsaved-guard';
@@ -12,6 +14,9 @@ export function ProfilePage({ me, onChanged }: { me: Me; onChanged: (me: Me) => 
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const file = useRef<HTMLInputElement>(null);
+  // VM-005-FR-020: removing asks first and says what happens.
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   useUnsavedGuard(name !== me.name);
 
   async function saveName(event: FormEvent) {
@@ -59,7 +64,6 @@ export function ProfilePage({ me, onChanged }: { me: Me; onChanged: (me: Me) => 
     <section className="grid profile-page">
       <header className="page-header">
         <div className="page-title">
-          <p className="eyebrow">My account</p>
           <h1>Profile</h1>
           <p className="page-subtitle">Role: {ROLE_NAMES[me.role] ?? me.role}. Only an Administrator can change roles.</p>
         </div>
@@ -67,30 +71,60 @@ export function ProfilePage({ me, onChanged }: { me: Me; onChanged: (me: Me) => 
       <div aria-live="polite">{message ? <p className="success-message" role="status">{message}</p> : null}</div>
       {error ? <p className="error form-error" role="alert">{error}</p> : null}
 
-      <form className="card" onSubmit={saveName} aria-label="Name">
+      {/* Approved board 3 (SET-26): name and picture on the left, contact details on the right. */}
+      <div className="profile-columns">
+      <div className="project-main">
+      <form className="card grid" onSubmit={saveName} aria-label="Name">
         <h2>Name</h2>
         <label>Name<input value={name} autoComplete="name" onChange={(event) => setName(event.target.value)} /></label>
         <div className="form-actions"><button type="submit">Save name</button></div>
       </form>
 
-      <div className="card">
+      <div className="card grid">
         <h2>Picture</h2>
-        <Avatar name={me.name} pictureUrl={me.picture_url} size={72} />
+        <div className="picture-row">
+        <Avatar name={me.name} pictureUrl={me.picture_url} size={56} />
         <form className="inline-form" onSubmit={upload}>
           <label>JPG or PNG, up to 2 MB<input ref={file} type="file" accept="image/jpeg,image/png" /></label>
           <button type="submit">Upload picture</button>
         </form>
-        {me.picture_url ? <button type="button" className="secondary" onClick={removePicture}>Remove picture</button> : null}
+        </div>
+        {me.picture_url ? <button type="button" className="secondary" onClick={() => setConfirmRemove(true)}>Remove picture</button> : null}
+        <ConfirmDialog
+          open={confirmRemove}
+          title="Remove your picture?"
+          message="Your picture is removed and the default avatar shows in its place. You can upload a new picture at any time."
+          confirmLabel="Remove picture"
+          danger
+          onCancel={() => setConfirmRemove(false)}
+          onConfirm={() => {
+            setConfirmRemove(false);
+            removePicture();
+          }}
+        />
       </div>
 
-      <div className="card">
+      </div>
+      <div className="project-main">
+      <div className="card grid">
         <h2>Email address</h2>
         <p>{contacts.email ? `${contacts.email} (${contacts.email_verified ? 'verified' : 'not verified'})` : 'None'}</p>
         <ContactVerifier kind="EMAIL" stored={contacts.email_verified ? null : contacts.email} onVerified={onChanged} />
+      </div>
+      <div className="card grid">
         <h2>Mobile number</h2>
         <p>{contacts.phone ? `${contacts.phone} (${contacts.phone_verified ? 'verified' : 'not verified'})` : 'None'}</p>
         <ContactVerifier kind="MOBILE" stored={contacts.phone_verified ? null : contacts.phone} onVerified={onChanged} />
-        <p className="meta">A new email or number becomes active only after you enter the code sent to it. Your current verified contact stays until then.</p>
+      </div>
+      <p className="meta">A new email or number becomes active only after you enter the code sent to it. Your current verified contact stays until then.</p>
+      <div className="card grid">
+        <div className="panel-heading">
+          <h2>Password</h2>
+          <button type="button" className="secondary" aria-expanded={passwordOpen} aria-controls="profile-password" onClick={() => setPasswordOpen(!passwordOpen)}>Change password</button>
+        </div>
+        {passwordOpen ? <div id="profile-password"><ChangePasswordForm /></div> : null}
+      </div>
+      </div>
       </div>
     </section>
   );

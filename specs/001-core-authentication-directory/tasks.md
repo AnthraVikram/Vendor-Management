@@ -141,3 +141,9 @@ MVP: Phases 1 and 2, then US-01 and US-02 (invitation, sign-in, transition gate)
 - [X] T048 Add a dedicated invitation history target: nullable `staff_invitation_id` on `history_entries`, included in `history_entries_target_ck`, in a new additive migration; record invitation issuance, replacement and revocation against the invitation, not an Administrator's account; readable by Administrators only (approved 2026-12-02; amends data-model.md HistoryEntry; FR-041)
 - [X] T049 Add a development-only way to read the one-time codes recorded by the `test` delivery mode: available only when the mode is `test` (never in production or when hosted, note P1) and only to requests from the local machine; codes are never logged (approved 2026-12-02; research R-01)
 - [X] T050 Record in `verification.md` the approved confirmations of 2026-12-02: recovery does not clear the forced-change mark (FR-072), the invitee chooses their own name at acceptance (FR-025, SET-24), the completion token lasts 15 minutes after a correct code (U2), and emergency actions leave `updated_by` on the account and its sessions unchanged with history under ICON Emergency Recovery (DEC-27, SET-20)
+
+## Phase 14: Screenshot match (SET-26, 2026-12-02)
+
+**Purpose**: VM-001 is built; its screens are brought to the screenshots in the VM-005 pull request (FR-073).
+
+- [ ] T051 Product Owner sign-off of side-by-side images for sign-in, forgot-password and invitation acceptance (`122618`) and staff and invitations (`122654`), and of the approved profile mock-up, delivered by VM-005 T029, T033, T034 and T036; record in `verification.md` (FR-073)

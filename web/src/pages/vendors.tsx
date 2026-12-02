@@ -6,6 +6,7 @@ import { notify } from '../notify';
 import { countHeader, ViewSwitch } from '../ui/list-controls';
 import { Skeleton } from '../ui/skeleton';
 import { useUnsavedGuard } from '../ui/unsaved-guard';
+import { LoadFailure } from '../ui/load-failure';
 
 interface Category { id: string; name: string }
 interface Project { id: string; name: string }
@@ -226,80 +227,72 @@ export function Vendors({ openVendor, add = false, view: linkedView }: { openVen
     <section className="grid">
       <header className="page-header">
         <div className="page-title">
-          <p className="eyebrow">Directory</p>
           <h1>Vendors</h1>
-          <p className="page-subtitle">Find vendors by name, category, location, availability, or project, and add new ones.</p>
         </div>
         <div className="page-actions">
           <button type="button" onClick={openForm} aria-expanded={formOpen} aria-controls="add-vendor-form">Add vendor</button>
           <a className="button secondary" href="#/vendors/import">Import vendors</a>
         </div>
       </header>
-      <form className="card filter-bar" onSubmit={filter} aria-label="Vendor filters">
+      {/* Screenshot 122809: search and filters on one row, then the list in one card (SET-26). */}
+      <div className="filter-row">
+      <form className="filter-form" onSubmit={filter} aria-label="Vendor filters">
         <label className="search">
-          Search
-          <input type="search" aria-label="Search" value={q} onChange={(event) => setQ(event.target.value)} />
+          <span className="visually-hidden">Search</span>
+          <input type="search" aria-label="Search" placeholder="Search vendors" value={q} onChange={(event) => setQ(event.target.value)} />
         </label>
         <label>
-          Category
+          <span className="visually-hidden">Category</span>
           <select aria-label="Category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
-            <option value="">Any</option>
+            <option value="">Any category</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>{category.name}</option>
             ))}
           </select>
         </label>
         <label>
-          Location
-          <input aria-label="Location" value={location} onChange={(event) => setLocation(event.target.value)} />
+          <span className="visually-hidden">Location</span>
+          <input aria-label="Location" placeholder="Location" value={location} onChange={(event) => setLocation(event.target.value)} />
         </label>
         <label>
-          Availability
+          <span className="visually-hidden">Availability</span>
           <select aria-label="Availability" value={availability} onChange={(event) => setAvailability(event.target.value)}>
-            <option value="">Any</option>
+            <option value="">Any availability</option>
             <option value="AVAILABLE">Available</option>
             <option value="LIMITED">Limited</option>
             <option value="UNAVAILABLE">Unavailable</option>
           </select>
         </label>
         <label>
-          Linked project
+          <span className="visually-hidden">Linked project</span>
           <select aria-label="Linked project" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
-            <option value="">Any</option>
+            <option value="">Any linked project</option>
             {projects.map((project) => (
               <option key={project.id} value={project.id}>{project.name}</option>
             ))}
           </select>
         </label>
-        <div className="form-actions">
-          <button type="submit">Apply filters</button>
-        </div>
+        <button type="submit" className="secondary">Apply filters</button>
       </form>
+        <ViewSwitch view={prefs.view} active={counts.active} archived={counts.archived} onChange={(view) => changePrefs({ view })} />
+        <label className="sort-select">
+          <span>Sort by</span>
+          <select value={prefs.sort} onChange={(event) => changePrefs({ sort: event.target.value })}>
+            {SORTS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <span className="list-count">{counts.total === 1 ? '1 vendor' : `${counts.total} vendors`}</span>
+      </div>
       {duplicate ? (
         <div className="card notice-card" role="alert">
           <p className="notice-warning">Another vendor already uses this phone number: {duplicate.matches.map((match) => match.name).join(', ')}.</p>
           <button type="button" onClick={saveAnyway}>Save anyway</button>
         </div>
       ) : null}
-      {error ? <p className="error form-error" role="alert">{error}</p> : null}
-      <div className="section">
-        <div className="section-heading">
-          <div>
-            <h2>Vendor list</h2>
-            <span className="count-badge">{counts.total === 1 ? '1 vendor' : `${counts.total} vendors`}</span>
-          </div>
-          <div className="list-controls">
-            <ViewSwitch view={prefs.view} active={counts.active} archived={counts.archived} onChange={(view) => changePrefs({ view })} />
-            <label className="sort-select">
-              Sort by
-              <select value={prefs.sort} onChange={(event) => changePrefs({ sort: event.target.value })}>
-                {SORTS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </div>
+      {error && !loaded ? <LoadFailure message={error} onRetry={() => { setError(''); load().catch((caught: Error) => setError(caught.message)); }} /> : error ? <p className="error form-error" role="alert">{error}</p> : null}
+      <div className="list-body">
         {prefs.view === 'archived' ? <p className="notice archived-note">Archived records are kept and can be restored.</p> : null}
         {!loaded ? (
           <Skeleton label="Loading vendors" />

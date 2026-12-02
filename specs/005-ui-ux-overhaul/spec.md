@@ -10,7 +10,7 @@
 
 ## Purpose and scope
 
-The whole application gets one polished, consistent interface that follows the approved POC visual direction on desktop, tablet and phone, without changing any business rule.
+The whole application gets one polished, consistent interface that looks like the uploaded POC screenshots in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`) on desktop, tablet and phone, without changing any business rule.
 
 **In scope**: visual language, status treatments, application shell and top navigation, the project page layout and Kanban board presentation, page patterns, tables, forms, dialogs, feedback states, the profile control, responsive layouts, accessibility and progress cues.
 
@@ -30,6 +30,14 @@ Alignment with approved VM-001 to VM-004. Every point follows from those specifi
 - Q: What does the profile control show? → A: The staff member's profile picture, or the default avatar when there is none (VM-001-FR-032), replacing initials.
 - Q: What does a project open to? → A: The milestone Kanban board (VM-002-FR-018), as the first and default tab, under a summary header.
 - Q: Does a screenshot approve the feature it shows? → A: No. Screenshots give visual treatment only; for example the client progress report preview does not approve client reporting or sharing.
+
+### Session 2026-12-02
+
+- Q: When a page has one of the uploaded screenshots, how strictly must it match? → A: Exactly: layout, proportions, spacing, density, header, tile and table arrangement, typeface, colour and components at the screenshot's width. Only unapproved features are left out (the layout closes up) and real data differs. Any other difference needs the Product Owner's written approval before it is built (FR-005).
+- Q: What do "no dead space" and "fits the screen" mean? → A: Screenshot density on every page: content fills the window with about 20 px side margins up to 1440 px, no centred column with empty side bands, a compact page header, panels sized to their content, empty lists collapsed to one line, and at 1280×800 the dashboard figures and the top of its main table visible without scrolling (FR-041).
+- Q: What happens to DEV-10 to DEV-15? → A: All six are withdrawn. The pages are built as the screenshots show: the ICON wordmark, filter chips (approved filters only), the project header and tab layout (approved fields and tabs only), the name beside the profile picture, the screenshots' typeface, and the two-panel sign-in (the unapproved tagline copy left out).
+- Q: How is a match proven, and how are pages without a screenshot handled? → A: A side-by-side image of screenshot and built page at the screenshot's width, signed off by the Product Owner before the module is complete. Pages without a screenshot are shown as mock-ups built from the nearest screenshot's layout and approved before they are built; this decides DEC-04 (FR-042, FR-043).
+- Q: Which specifications carry this rule? → A: All ten, VM-001 to VM-010. VM-005 holds it; every other specification has one requirement pointing here.
 
 ## Roles and permissions
 
@@ -79,14 +87,15 @@ Staff scan lists, details and statuses without effort.
 
 **Why this priority**: the main usability problem to solve.
 
-**Independent Test**: compare each referenced page with its screenshot and check the rest against the page patterns.
+**Independent Test**: compare each referenced page side by side with its screenshot at the screenshot's width, and each other page with its mock-up approved before build.
 
 **Acceptance Scenarios**:
 
-1. **Given** a page with a POC screenshot, **When** compared at the same width, **Then** hierarchy, spacing, colour and components match, or the deviation is recorded.
+1. **Given** a page with a POC screenshot, **When** compared at the same width, **Then** layout, proportions, spacing, density, hierarchy, typeface, colour and components match exactly; the only differences are unapproved features left out (the layout closing up), real data, and formats another approved specification requires.
 2. **Given** a list page, **When** it opens, **Then** records come before the add form, which opens on request with focus on its first field.
 3. **Given** a milestone status, project status, health, assignment status or financial state, **When** shown on any page, **Then** it has its own text and the treatment in the status table, and is never shown where another kind is expected.
 4. **Given** loading, empty, error or success, **When** it occurs, **Then** the shared pattern for that state shows.
+5. **Given** any page at 1280 by 800 pixels, **When** it opens, **Then** content fills the width with about 20 pixel side margins, no empty side band or empty panel area shows, and on the dashboard the figure tiles and the top of the main table are visible without scrolling.
 
 ### User Story 4 - Complete actions with confidence (Priority: P1)
 
@@ -140,7 +149,7 @@ Staff get a small, useful sense of progress.
 - A drag is dropped outside any column: nothing changes.
 - Reduced-motion preference: no animation, including drag effects.
 - 200% zoom: no loss of content or actions.
-- A screenshot shows an unapproved feature: only its visual treatment is used.
+- A screenshot shows an unapproved feature: only its visual treatment is used; the feature is left out and the rest of the layout closes up, leaving no empty space where it was.
 
 ## Requirements
 
@@ -182,19 +191,22 @@ Staff get a small, useful sense of progress.
   "Needs closing: approval superseded" is a plain list heading with no status pill or colour (VM-006-FR-031; SET-12). If VM-006 adds or renames a state, this table follows VM-006.
 
 - **VM-005-FR-004** [New | PRD 7.2]: Headings MUST be bold and compact and figures aligned so columns compare easily, following the screenshots.
-- **VM-005-FR-005** [New | PRD 7.3]: Each page with a screenshot MUST be compared at that screenshot's width. Other pages MUST follow the same patterns. Every deviation MUST be recorded in the decisions log and approved where it changes the intended design.
+- **VM-005-FR-005** [Clarified 2026-12-02 | PRD 7.3]: Each page with a screenshot in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`) MUST match that screenshot exactly at the screenshot's width: layout and arrangement, proportions, spacing, density, page header, tile, table and panel arrangement, typeface, colour and components. The only permitted differences are (a) features the PRD has not approved, which are left out with the layout closing up, (b) real data, such as names, counts and which approved figures exist, and (c) formats another approved specification requires, such as dates (FR-022) and exact amounts (VM-006). Any other difference MUST be approved in writing by the Product Owner before it is built; recording a deviation afterwards does not approve it.
+- **VM-005-FR-041** [Clarified 2026-12-02 | PRD 7.3, 9.4]: Every page MUST have the screenshots' density, with no dead space. Content MUST fill the window width with about 20 pixel side margins up to 1440 pixels, with no centred column leaving empty side bands. The page header MUST be compact: title, one line of facts, actions on the right, and no label above the title. Panels MUST size to their content and sit side by side to fill the row; no panel may be stretched to match a taller neighbour, and an empty list MUST collapse to its one-line message. At 1280 by 800 pixels the dashboard's figure tiles and the top of its main table MUST be visible without scrolling.
+- **VM-005-FR-042** [Clarified 2026-12-02 | PRD 7.3]: A page without a screenshot (vendor detail, Kanban board, profile, phone layouts, dialogs, loading, empty and error states) MUST be shown to the Product Owner as a mock-up built from the nearest screenshot's layout and approved before it is built. Phone layouts at 390 pixels MUST be the same layout stacked, with the same density.
+- **VM-005-FR-043** [Clarified 2026-12-02 | PRD 7.3]: Each page with a screenshot MUST have a side-by-side image of the screenshot and the built page at the screenshot's width in the module's `verification.md`. A module is not complete until the Product Owner signs these off.
 
 #### Shell and navigation
 
 - **VM-005-FR-006** [Superseded | PRD 7.3 | H 004/FR-025]: Navigation MUST be one level in a top bar, replacing the sidebar, marking the current section. It MUST show only existing areas: Dashboard, Projects, Vendors and, for Administrators, Staff. Every page reachable today MUST stay reachable.
-- **VM-005-FR-007** [Improved | PRD FR-16 | H 004/FR-024, 005/FR-030, 005/FR-031]: A profile control at the top right MUST show the staff member's profile picture, or the default avatar when there is none (VM-001-FR-032), with an accessible name of their name and role. It MUST open a keyboard-usable menu with name, role, verified contact details, account date, Profile, Change password, Switch user (VM-001-FR-023) and Sign out.
+- **VM-005-FR-007** [Improved | PRD FR-16 | H 004/FR-024, 005/FR-030, 005/FR-031]: A profile control at the top right MUST show the staff member's profile picture, or the default avatar when there is none (VM-001-FR-032), with the staff member's name beside it as in the screenshots, and an accessible name of their name and role. It MUST open a keyboard-usable menu with name, role, verified contact details, account date, Profile, Change password, Switch user (VM-001-FR-023) and Sign out.
 - **VM-005-FR-008** [Preserved | PRD FR-16 | H 005/FR-038]: Vendor, project and import pages MUST show breadcrumbs.
 - **VM-005-FR-009** [New | PRD 3.1, 9.4]: At phone width the top bar MUST collapse to a menu control that opens the same destinations, closes on selection and Escape, and returns focus.
 - **VM-005-FR-032** [New | PRD FR-13, FR-16]: Staff-management, invitation and role controls MUST show only to Administrators. Switch user MUST only end the session and return to sign-in; no control may let one staff member act as another.
 
 #### Project page and Kanban board
 
-- **VM-005-FR-013** [Improved | PRD 7.4]: A project MUST open to its Kanban board (VM-002-FR-018) as the first and default tab, below a summary header showing progress, health, milestones completed and overdue milestones (VM-004-FR-018). Other existing project areas MUST be in further labelled tabs. Every area, its links from other pages and its place on reload MUST be kept. The List/Timeline view (VM-002-FR-032) MUST be a view switch within the Board tab.
+- **VM-005-FR-013** [Improved | PRD 7.4]: A project MUST open to its Kanban board (VM-002-FR-018) as the first and default tab, below a summary header showing progress, health, milestones completed and overdue milestones (VM-004-FR-018). The header and tabs MUST use the layout of `Screenshot 2026-11-19 123028.png`, showing only approved fields and tabs. Other existing project areas MUST be in further labelled tabs. Every area, its links from other pages and its place on reload MUST be kept. The List/Timeline view (VM-002-FR-032) MUST be a view switch within the Board tab.
 - **VM-005-FR-033** [New | PRD FR-06, FR-16]: The board MUST show each milestone as a horizontal section with Not Started, In Progress and Done columns, then a Standalone Tasks section. Sections MUST collapse and expand; a collapsed section MUST still show name, status, target date, overdue days when overdue, responsible vendors, progress and task count (VM-002-FR-024). Completed milestones MAY start collapsed.
 - **VM-005-FR-034** [New | PRD FR-06, 9.4]: Task cards MUST move by drag-and-drop and by an action menu offering the other two statuses, operable by keyboard and touch (VM-002-FR-022, FR-023). A failed save MUST return the card to its column with a plain message.
 - **VM-005-FR-035** [New | PRD FR-06]: Milestone status and progress MUST be shown read-only. No control may mark a milestone Done or Completed, or set a progress percentage (VM-002-FR-026, FR-031).
@@ -245,20 +257,21 @@ None. This module stores nothing.
 
 | Screenshot | Shows | Used for | Not approved by it |
 |---|---|---|---|
-| `Screenshot 2026-11-19 122618.png` | Sign-in | Sign-in, forgot-password and invitation-acceptance layout | SMS code sign-in; sign-in stays identifier and password (VM-001-FR-011) |
+| `Screenshot 2026-11-19 122618.png` | Sign-in | Sign-in, forgot-password and invitation-acceptance layout: the dark panel and light form panel as shown, the unapproved tagline copy left out | SMS code sign-in; sign-in stays identifier and password (VM-001-FR-011) |
 | `Screenshot 2026-11-19 122654.png` | Invite team | Staff and invitation page table and pill styling | Setup wizard, extra roles, "Sees money", Tally |
 | `Screenshot 2026-11-19 122724.png` | Dashboard | Dashboard layout with VM-004 figures | Vendor pending, cost versus plan, quotes waiting, Tally upload, contract value |
-| `Screenshot 2026-11-19 122809.png` | Projects list | Projects, Vendors, Client advances and Import history lists | Project codes, type, lead, stage |
+| `Screenshot 2026-11-19 122809.png` | Projects list | Projects, Vendors, Client advances and Import history lists, with filters as chips in the screenshot's style (approved filters only) | Project codes, type, lead, stage |
 | `Screenshot 2026-11-19 122900.png` | New project form | Add and edit forms | Work packages, project lead, contract value |
 | `Screenshot 2026-11-19 123028.png` | Project detail timeline | Project header, tabs and cards around the Kanban board | Gantt bars (VM-002 out of scope) |
 | `Screenshot 2026-11-19 123103.png` | BOM / modular kitchen | Table pattern for Client finance, schedules, pricing and imports | Bills of materials and quote requests (VM-008) |
 | `Screenshot 2026-11-19 123224.png` | Client progress report preview | Card and document styling for history and documents | Client reports, external sharing or WhatsApp links |
 
-Pages without a screenshot (vendor detail, Kanban board, profile, phone layouts, dialogs, loading, empty and error states) are proposed from these patterns and approved at visual review (DEC-04).
+Pages without a screenshot (vendor detail, Kanban board, profile, phone layouts, dialogs, loading, empty and error states) are approved as mock-ups before they are built (FR-042; DEC-04 decided 2026-12-02).
 
 ## Success Criteria
 
-- **SC-001**: Every page in the coverage table is reviewed at its comparison widths with deviations recorded.
+- **SC-001**: Every page in the coverage table has a side-by-side comparison with its screenshot at the screenshot's width, signed off by the Product Owner with no unapproved difference, and every other page matches its mock-up approved before build.
+- **SC-006**: At 1280 by 800 pixels no page shows an empty side band, a panel stretched beyond its content, or empty space left by an omitted feature (FR-041).
 - **SC-002**: Automated accessibility checks (Playwright, DEC-19) report no WCAG 2.2 A or AA violation on any page, and the required manual accessibility review finds no unresolved issue. Automated checks supplement the manual review and do not certify full WCAG conformance.
 - **SC-003**: At least 4 of 5 pilot users complete each core journey, including moving a task, without help.
 - **SC-004**: Every page reachable before the overhaul is reachable after it.
@@ -274,7 +287,7 @@ Beyond the acceptance scenarios: long text; 200% zoom; reduced motion; keyboard-
 
 ## Out of scope
 
-- [Superseded | PRD 7.2 | H 005/FR-048] The historical ban on logo and name changes is replaced by the approved direction: the POC placeholder mark may be used until ICON supplies brand files. Budgets, quotations to vendors, reminders and acting as another person stay excluded.
+- [Superseded | PRD 7.2 | H 005/FR-048] The historical ban on logo and name changes is replaced by the approved direction: the ICON wordmark shown in the screenshots is used until ICON supplies brand files (DEC-05). Budgets, quotations to vendors, reminders and acting as another person stay excluded.
 - Any feature shown in a screenshot that the PRD has not approved, including client reports and external sharing.
 - Manual milestone completion, task dates, task overdue flags and missing-update messages.
 - Dark mode. Native or offline use.
@@ -286,6 +299,6 @@ Beyond the acceptance scenarios: long text; 200% zoom; reduced motion; keyboard-
 
 ## Assumptions and unresolved decisions
 
-- ASM-02: fonts are identified by eye; the plan proposes a match for visual review.
-- DEC-04: layouts without a reference are approved at visual review. DEC-05: ICON brand files.
+- ASM-02: the screenshots' typeface MUST be used; it is identified by eye and the plan names it. Phone touch targets reach 44 pixels by padding, not by changing the type (FR-027).
+- DEC-04 (decided 2026-12-02): pages without a screenshot are approved as mock-ups before they are built (FR-042). DEC-05: ICON brand files; until then the screenshots' ICON wordmark is used.
 - DEC-19 (decided 2026-11-30): Playwright is the browser functional and regression testing tool, for development and CI only. Manual visual and accessibility reviews remain required; automated checks supplement them and do not certify full WCAG conformance.

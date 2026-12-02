@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { formatDate, formatDateTime } from '../time';
+import { LoadFailure } from '../ui/load-failure';
 
 // VM-001: id is null for the system actor ICON Emergency Recovery (DEC-27, SET-20).
 interface Person {
@@ -172,18 +173,20 @@ export function HistoryPanel({ target, id, label = 'History' }: { target: Histor
     setError('');
   }, [target, id]);
 
+  function fetchHistory() {
+    const requestedFor = `${target}:${id}`;
+    setError('');
+    api<History>(`/api/history?${target}=${encodeURIComponent(id)}`)
+      .then((loaded) => {
+        if (current.current === requestedFor) setHistory(loaded);
+      })
+      .catch((caught: Error) => {
+        if (current.current === requestedFor) setError(caught.message);
+      });
+  }
+
   function toggle() {
-    if (!open) {
-      const requestedFor = `${target}:${id}`;
-      setError('');
-      api<History>(`/api/history?${target}=${encodeURIComponent(id)}`)
-        .then((loaded) => {
-          if (current.current === requestedFor) setHistory(loaded);
-        })
-        .catch((caught: Error) => {
-          if (current.current === requestedFor) setError(caught.message);
-        });
-    }
+    if (!open) fetchHistory();
     setOpen(!open);
   }
 
@@ -193,7 +196,7 @@ export function HistoryPanel({ target, id, label = 'History' }: { target: Histor
         <span className="chevron" aria-hidden="true" />
         {open ? 'Hide history' : 'Show history'}
       </button>
-      {open && error ? <p className="error form-error" role="alert">{error}</p> : null}
+      {open && error ? <LoadFailure message={error} onRetry={fetchHistory} /> : null}
       {open && history ? (
         <div className="grid history">
           <div className="history-record">

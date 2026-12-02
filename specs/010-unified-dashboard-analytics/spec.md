@@ -30,6 +30,10 @@ Owner decisions supplied directly, without a question round.
 - Q: What do date filters mean? → A: There is no universal date meaning. Each metric defines its own date basis appropriate to its source module (for example project start or expected completion, milestone target date, financial transaction date, record-entry timestamp). Financial analytics keep the date rules of VM-006, VM-007 and VM-009; unresolved date treatment stays with the owning module.
 - Q: Which warnings and thresholds may VM-010 use? → A: Only approved source-module rules: milestone delays from VM-002, project health and dashboard status from VM-004, financial warnings from the relevant financial module if later approved. VM-010 invents no thresholds, warning states or red or amber indicators; any new cross-project threshold needs an explicit definition and owner approval.
 
+### Session 2026-12-02
+
+- Q: Must the screens of this module look like the uploaded POC screenshots? → A: Yes, exactly. Every screen this module adds or changes follows VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043: it matches its screenshot in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`) at the screenshot's width, has no dead space and fits the screen, and a screen without a screenshot is approved by the Product Owner as a mock-up before it is built.
+
 ## Roles and permissions
 
 Only the three existing roles. VM-010 has no permissions of its own beyond viewing.
@@ -128,6 +132,7 @@ All requirements below are deferred. None is approved for implementation until t
 #### Unresolved
 
 - **VM-010-FR-012** [Owner approval | PRD FR-15]: [NEEDS CLARIFICATION: DEC-14 the specific metrics, charts, comparisons and trend periods for a first release, with their definitions and inclusion rules (including archived projects); the vendor workload measure; whether exports are offered; whether any further restriction on firm-wide totals is wanted; and, once source modules are approved, which financial analytics, including margin, are offered]
+- **VM-010-FR-014** [Clarified 2026-12-02 | PRD FR-16, 7.3]: Every screen this module adds or changes MUST look like the uploaded POC screenshots in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`), as VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043 define: an exact match at the screenshot's width where a screenshot exists, no dead space, and Product Owner approval of a mock-up before any screen without a screenshot is built. A screen is not complete until its side-by-side comparison is signed off by the Product Owner.
 
 ### Key Entities
 

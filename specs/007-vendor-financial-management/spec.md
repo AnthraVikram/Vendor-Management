@@ -30,6 +30,10 @@ The firm can see what it has ordered from each vendor, what it has paid, and wha
 
 No new owner question. The purchase-order handoff decided in approved VM-008 (VM-008-FR-014, FR-020) and DEC-21 is applied to VM-007-FR-014, FR-016, FR-017 and the permissions table. Who may amend a purchase order, and whether creating one needs a separate approval, stay open (DEC-21). VM-007 stays deferred.
 
+### Session 2026-12-02
+
+- Q: Must the screens of this module look like the uploaded POC screenshots? → A: Yes, exactly. Every screen this module adds or changes follows VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043: it matches its screenshot in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`) at the screenshot's width, has no dead space and fits the screen, and a screen without a screenshot is approved by the Product Owner as a mock-up before it is built.
+
 ## Roles and permissions
 
 Only the three existing roles. No permission is assumed from client finance.
@@ -130,6 +134,7 @@ All requirements below are deferred. None is approved for implementation until t
 
 - **VM-007-FR-016** [Owner approval | PRD 6.2]: [NEEDS CLARIFICATION: DEC-21 who may amend a vendor purchase order, and whether creating one needs a separate approval. Creation from a VM-008 selection by an Administrator or Accountant is settled in VM-007-FR-014]
 - **VM-007-FR-018** [Owner approval | PRD 6.2]: [NEEDS CLARIFICATION: DEC-22 cancelling or closing a purchase order, purchase-order number rules, and what is allowed when the vendor or project is archived]
+- **VM-007-FR-019** [Clarified 2026-12-02 | PRD FR-16, 7.3]: Every screen this module adds or changes MUST look like the uploaded POC screenshots in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`), as VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043 define: an exact match at the screenshot's width where a screenshot exists, no dead space, and Product Owner approval of a mock-up before any screen without a screenshot is built. A screen is not complete until its side-by-side comparison is signed off by the Product Owner.
 
 ### Key Entities (provisional)
 

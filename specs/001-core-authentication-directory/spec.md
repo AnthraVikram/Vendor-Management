@@ -26,6 +26,12 @@ The system is an internal staff application. Vendor and client accounts are not 
 
 The purpose of this module is to establish a reliable foundation for staff access and the core business records used throughout the Vendor Management System.
 
+## Clarifications
+
+### Session 2026-12-02
+
+- Q: Must the screens of this module look like the uploaded POC screenshots? → A: Yes, exactly. Every screen this module adds or changes follows VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043: it matches its screenshot in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`) at the screenshot's width, has no dead space and fits the screen, and a screen without a screenshot is approved by the Product Owner as a mock-up before it is built.
+
 ## 2. Scope and ownership
 
 ### 2.1 In scope
@@ -385,6 +391,7 @@ Acceptance scenarios:
 - **VM-001-FR-069 — Browser security protections:** Application responses MUST include appropriate protections against content-type sniffing, framing by other sites and referrer leakage; enforce HTTPS transport protections in production; and restrict scripts and other content to trusted application origins using a suitable content security policy.
 - **VM-001-FR-070 — Authentication abuse protection:** Sign-in, OTP verification, OTP resend and password recovery MUST be rate-limited. Limits and temporary blocks MUST be enforced server-side.
 - **VM-001-FR-071 — Safe errors:** Authentication and account-management errors MUST be understandable without exposing account existence, credentials, internal secrets or unnecessary implementation details.
+- **VM-001-FR-073 — Screenshot match:** Every screen this module adds or changes MUST look like the uploaded POC screenshots in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`), as VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043 define: an exact match at the screenshot's width where a screenshot exists, no dead space, and Product Owner approval of a mock-up before any screen without a screenshot is built. A screen is not complete until its side-by-side comparison is signed off by the Product Owner.
 
 ## 7. Key entities and data concepts
 

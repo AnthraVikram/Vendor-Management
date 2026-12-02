@@ -68,6 +68,14 @@ description: "Task list for VM-006 Client Financial Management"
 - [ ] T020 Document applying the restricted-role script per environment after migrations (VM-PILOT-FR-006) in `README.md` and the operations guide draft, using `prisma db execute --file api/scripts/restricted-role.sql` with the migration credentials
 - [ ] T021 Run lint, typecheck, `npm test` and the quickstart; `graphify update .`; `converge`
 
+## Phase 10: Screenshot match (SET-26, 2026-12-02)
+
+**Purpose**: the new finance screens look exactly like the screenshots (FR-050). T022 comes before T015.
+
+- [ ] T022 GATE: mock-up of the document amount confirmation step approved by the Product Owner before T015 starts (VM-005-FR-042)
+- [ ] T023 Build the finance tables to `123103` and the "Needs closing" list to `122809`, exact amounts kept (DEV-08), with no dead space (VM-005-FR-041)
+- [ ] T024 Side-by-side images at 1150 and 390 pixels in `verification.md`, signed off by the Product Owner (FR-050, VM-005-FR-043)
+
 ## Dependencies & execution order
 
 - Phase 2 blocks US-03, US-04 and US-06. US-01, US-02 and US-05 are verification and can start first.

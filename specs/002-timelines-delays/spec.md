@@ -31,6 +31,12 @@ Each project will have:
 
 The system is used by ICON's internal staff during the pilot. Vendors do not log in or update tasks themselves.
 
+## Clarifications
+
+### Session 2026-12-02
+
+- Q: Must the screens of this module look like the uploaded POC screenshots? → A: Yes, exactly. Every screen this module adds or changes follows VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043: it matches its screenshot in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`) at the screenshot's width, has no dead space and fits the screen, and a screen without a screenshot is approved by the Product Owner as a mock-up before it is built.
+
 # 2. Scope and ownership
 
 ## 2.1 In scope
@@ -590,10 +596,11 @@ Acceptance scenarios:
 - **VM-002-FR-060 — No automatic vendor notes:** Recording a delay or coordination issue MUST NOT automatically create a note in a vendor profile.
 - **VM-002-FR-061 — Archived project behaviour:** All milestone, task, progress, delay, issue, schedule, price and costing-sheet records on an archived project MUST remain readable. Ordinary changes MUST be refused until the project is restored, except required vendor-link cleanup.
 - **VM-002-FR-062 — Actor and time:** Every milestone, task, progress update, delay, coordination issue, schedule and pricing change MUST retain actor and timestamp.
+- **VM-002-FR-063 — Screenshot match:** Every screen this module adds or changes MUST look like the uploaded POC screenshots in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`), as VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043 define: an exact match at the screenshot's width where a screenshot exists, no dead space, and Product Owner approval of a mock-up before any screen without a screenshot is built. A screen is not complete until its side-by-side comparison is signed off by the Product Owner.
 
 # 7. Illustrative user-interface layouts
 
-These are functional layout illustrations, not final visual designs. VM-005 owns the final visual implementation. The approved POC screenshot style remains the visual reference.
+These are functional layout illustrations, not final visual designs. VM-005 owns the final visual implementation. The built screens MUST look like the uploaded POC screenshots as VM-002-FR-063 and VM-005-FR-005 define; these illustrations show function only.
 
 ## 7.1 Project overview
 

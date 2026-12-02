@@ -31,6 +31,10 @@ Owner decisions supplied directly, without a question round.
 - Q: Who may do what in VM-009? → A: Administrators and Accountants maintain tax settings and approved rules; all three roles view compliance summaries and reports. Activating a statutory rule needs an accountant recommendation and Product Owner approval. No new roles; no change to other modules' permissions.
 - Q: Where do tax figures come from? → A: From the original records owned by VM-006 or VM-007, with only the approved rules effective for each record, keeping links to the source client record, vendor record, quotation, purchase order or payment. Financial records are never copied into a second source of truth. Any manual adjustment is recorded separately, justified, attributable and auditable, and never overwrites the source amount.
 
+### Session 2026-12-02
+
+- Q: Must the screens of this module look like the uploaded POC screenshots? → A: Yes, exactly. Every screen this module adds or changes follows VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043: it matches its screenshot in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`) at the screenshot's width, has no dead space and fits the screen, and a screen without a screenshot is approved by the Product Owner as a mock-up before it is built.
+
 ## Roles and permissions
 
 Only the three existing roles. "Product Owner" is a governance approval, not a system role.
@@ -129,6 +133,7 @@ All requirements below are deferred. None is approved for implementation until D
 #### Unresolved
 
 - **VM-009-FR-007** [Owner approval | PRD 8]: [NEEDS CLARIFICATION: DEC-13 the specific calculations, classifications and rule format; compliance data, summaries and report formats; which business date governs rule applicability for each client and vendor transaction type; treatment of backdated and late-entered records; rounding; treatment of reversals, unregistered vendors and registration changes; and who may create, review and approve manual adjustments. Accountant input and Product Owner approval required]
+- **VM-009-FR-017** [Clarified 2026-12-02 | PRD FR-16, 7.3]: Every screen this module adds or changes MUST look like the uploaded POC screenshots in `docs/images/` (`Screenshot 2026-11-19 122618.png` to `Screenshot 2026-11-19 123224.png`), as VM-005-FR-005 and VM-005-FR-041 to VM-005-FR-043 define: an exact match at the screenshot's width where a screenshot exists, no dead space, and Product Owner approval of a mock-up before any screen without a screenshot is built. A screen is not complete until its side-by-side comparison is signed off by the Product Owner.
 
 ### Key Entities (provisional)
 

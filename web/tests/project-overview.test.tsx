@@ -127,14 +127,15 @@ describe('project overview', () => {
 
   it('marks timeline items due after the project completion date (US5-14, FR-015b)', async () => {
     mockFetch(project());
-    render(<ProjectDetail id="p1" />);
+    // VM-005-FR-013 (T011): the project's areas are tabs now, so the test opens the tab it checks.
+    render(<ProjectDetail id="p1" tab="timeline" />);
     const timeline = await screen.findByRole('region', { name: 'Timeline' });
     expect(await within(timeline).findByText('After project completion date')).toBeInTheDocument();
   });
 
   it('says "No activities yet" on an empty timeline and offers to add an item (FR-031)', async () => {
     mockFetch(project({ upcoming: [], progress: { done: 0, total: 0 } }), []);
-    render(<ProjectDetail id="p1" />);
+    render(<ProjectDetail id="p1" tab="timeline" />);
     const timeline = await screen.findByRole('region', { name: 'Timeline' });
     expect(await within(timeline).findByText('No activities yet')).toBeInTheDocument();
     expect(within(timeline).queryByText('No timeline items yet.')).toBeNull();
