@@ -1,373 +1,291 @@
-# Feature Specification: UI/UX Overhaul — Profile, Dashboard Overview, Project Sections and Visual Theme
+# Feature Specification: 005 UI/UX Overhaul
 
-**Feature Branch**: `005-ui-ux-overhaul`
+**Module**: VM-005 | **Phase**: Pilot | **Version**: 1.0 | **Created**: 2026-11-24 | **Revised**: 2026-11-29 | **Status**: APPROVED — PRODUCT OWNER
 
-**Created**: 2026-11-09
+**Approval authority**: Product Owner, ICON Design Consultants. Aligned with approved VM-001, VM-002, VM-003 and VM-004.
 
-**Status**: Draft
+**Feature directory**: `specs/005-ui-ux-overhaul`
 
-**Input**: User description: "005 UI/UX overhaul. Seven required changes: 1 top-right profile icon with switch user, 2 descriptive dashboard with counts and real progress, 3 lists before collapsible add forms on Vendors and Projects, 4 configurable per-project blueprint sections, 5 multiple vendors assigned to individual project sections, 6 clear archived-state presentation with Active/Archived views and restore, 7 white/black/yellow/grey design system; plus 15 additional usability improvements. Builds on Feature 004. Preserve authentication, permissions and existing data; no demo impersonation; new stored data only through reviewed migrations; respect the Feature 004 FR-039 exclusions unless the product owner lifts them."
+**PRD coverage**: FR-16, sections 7, 9.4 and 9.5
 
-**Backlog coverage**: FR-01 (Vendor Management), FR-03 (Project Management), FR-04 (Vendor-Project Relationships: a vendor is associated with parts of a project without duplicating the vendor record), FR-05 (Timeline Management, shown through progress), FR-14 (Access Control, unchanged) and FR-15 (Audit History, for section and section-assignment changes) from `docs/prd.md`, and PRD section 8 Usability. All of it is PRD Phase 1. Nothing from Phase 2 (quotations, procurement, work orders) or Phase 3 (invoices, payments, project spending) is included as functionality.
+## Purpose and scope
 
-## Problem Statement
+The whole application gets one polished, consistent interface that follows the approved POC visual direction on desktop, tablet and phone, without changing any business rule.
 
-Staff can record vendors, projects, assignments and timelines (Features 001 to 004), but the application is hard to learn and slow to use:
+**In scope**: visual language, status treatments, application shell and top navigation, the project page layout and Kanban board presentation, page patterns, tables, forms, dialogs, feedback states, the profile control, responsive layouts, accessibility and progress cues.
 
-- Vendors and Projects open on a large add form, so existing records sit below the fold.
-- A project is one undivided record. Staff cannot say which vendor is responsible for which part of the work, such as Execution or Site Coordination, only that a vendor is on the project.
-- The dashboard answers "what is due" but not "how is the business doing": there are no vendor and project totals with archived counts, no percentages, no recent activity and no quick actions.
-- Archived records sit behind an "Include archived" checkbox and look much like active ones, so staff fear archiving loses data.
-- Switching between staff on a shared office computer means finding Sign out and starting over.
-- The dark theme is hard to read in bright offices, and controls look different from page to page.
-
-## Goals
-
-1. A staff member new to the system can find, read and act on vendors and projects without training (SC-005).
-2. Every project can be organised into its own sections, and each section shows which vendors are responsible for it.
-3. The dashboard gives an accurate overview of vendors, projects and progress from saved data.
-4. Archived records are clearly separate, visibly marked and easy to restore, and archiving loses nothing.
-5. One consistent, accessible visual system is used on every page.
-
-## Non-goals
-
-- No change to authentication, sessions, password rules, roles or permissions, and no staff member acting as another (FR-032).
-- No logo, favicon or product-name change.
-- No budget or cost amounts, quotations, procurement, purchase or work orders, invoices, payments or reminders (PRD Phase 2 and 3). Procurement and Budget & Costing are text-only sections.
-- No editable default blueprint and no blueprint templates beyond the one default (FR-014).
-- No Gantt view or charts beyond progress bars (Feature 004 FR-023b).
-- No new framework, component library or architectural rewrite (Constitution Principle II).
-- No change to how assignment status, health, deadline groups or flags are worked out (Feature 004).
+**Owned elsewhere**: what data exists, how it is calculated and who may act. Identity, profiles, sessions and directories (VM-001); milestones, tasks, statuses, progress, overdue, schedules and delays (VM-002); imports, documents and advance entry (VM-003); links, sections, assignment status, health and dashboard content (VM-004); client finance (VM-006). VM-005 presents these and changes none of them.
 
 ## Clarifications
 
-### Session 2026-11-09
+### Session 2026-11-29
 
-- Brief of 2026-11-09 (seven UI/UX changes). The product owner chose to specify these as a new feature on branch `005-ui-ux-overhaul`, built on Feature 004, before any code is written.
-- Feature 004 excluded section assignments and configurable project modules from its own scope, and reserved a new visual identity for Feature 005. This feature is where they are now specified.
-- Q: How should Switch user work? → A: Confirm, end the current session exactly as Sign out does, then open sign-in saying who was signed out. The next person enters their own email and password. Nothing is remembered in the browser, and no one acts as another (US5-3, FR-032).
-- Q: Must a vendor already be on the project before being assigned to one of its sections? → A: No. Assigning a vendor to a section also creates a current project assignment when the vendor has none on that project, under the Feature 004 assignment rules and history (FR-015a).
-- Q: How should the default Procurement and Budget & Costing sections work? → A: They stay in the default blueprint as text-only sections (description and notes), with no amounts and no procurement functions (FR-012).
-- Q: Which projects count as "In progress" on the dashboard? → A: Not archived, not Completed, and progress above 0% and below 100% (FR-020).
-- Q: Should existing projects get the default sections? → A: Only on request. Existing projects start with no sections and offer "Use the standard blueprint"; the migration adds no section rows (FR-013, FR-047).
-- Q: Which default sections does every new project start with? → A: 15, in this order: Project Overview, Client Information, Scope of Work, Design & Planning, Drawings / Documentation, Procurement, Materials, Execution, Site Coordination, Budget & Costing, Timeline, Milestones, Deliverables, Snagging, Completion (FR-012).
-- Q: Can a removed section be restored? → A: Yes. Restore puts it back as the last section with its name, description and notes; its vendor assignments stay past and are re-made by hand (FR-010a).
-- Q: Should Vendors and Projects remember search, filters and sort between visits? → A: Only the sort and the Active or Archived view, per browser. Search and filters start empty each visit (FR-005).
-- Owner confirmed defaults (2026-11-09, before planning): lists show 50 records at a time (FR-006); dates read "9 Nov 2026" (FR-042); the tablet width is 768 px (FR-045).
+Alignment with approved VM-001 to VM-004. Every point follows from those specifications; no owner question was needed.
 
-## User Scenarios & Testing *(mandatory)*
+- Q: What terms describe project work? → A: Milestone and Task, as VM-002. "Activity", "item" and task "deadline" are not used for project work.
+- Q: How is a milestone completed? → A: Automatically, when all its tasks are Done (VM-002-FR-025, FR-026). The interface offers no control to mark a milestone Done or Completed.
+- Q: When does "All tasks done" show? → A: When VM-002 project progress is 100%, meaning every project task, standalone tasks included, is Done and at least one task exists. It changes no status.
+- Q: What positive message may the dashboard show? → A: That there are no overdue milestones. Missing-update messages are removed (VM-002-FR-036).
+- Q: Does Switch user stay? → A: Yes, exactly as approved in VM-001-FR-023: confirm, end the session as sign-out does, return to sign-in. No impersonation and no stored passwords.
+- Q: What does the profile control show? → A: The staff member's profile picture, or the default avatar when there is none (VM-001-FR-032), replacing initials.
+- Q: What does a project open to? → A: The milestone Kanban board (VM-002-FR-018), as the first and default tab, under a summary header.
+- Q: Does a screenshot approve the feature it shows? → A: No. Screenshots give visual treatment only; for example the client progress report preview does not approve client reporting or sharing.
 
-### User Story 1 - See existing records first, and add new ones without losing my place (Priority: P1)
+## Roles and permissions
 
-A staff member opens **Vendors** or **Projects** and immediately sees the existing list, with search, sorting and filters above it. The add form is closed by default, below the list, and opens from a clear **Add vendor** or **Add project** button. The form is split into short, headed sections. Leaving a form with unsaved changes asks for confirmation.
+Presentation only. Controls show only to roles the owning module allows, and the server still decides. Staff management and invitations show only to Administrators (VM-001). Client finance controls and amounts follow VM-006.
 
-**Why this priority**: Staff use these lists every day. Today they must scroll past a large form before they see any record.
+## User Scenarios & Testing
 
-**Independent Test**: Open Vendors and Projects with records present. The first records are visible without scrolling at 1280 px. The add form is closed. Press **Add vendor**: the form opens and takes focus. Type a name, then navigate away: a confirmation asks before discarding.
+### User Story 1 - Move around easily (Priority: P1)
 
-**Acceptance Scenarios**:
+Staff always know where they are and reach any area from the top bar.
 
-1. **Given** vendors exist, **When** a staff member opens Vendors, **Then** the list, with search, sort and filters, appears before any add form, and the add form is closed.
-2. **Given** the add form is closed, **When** the staff member presses **Add vendor** (or **Add project**), **Then** the form opens below the list, scrolls into view and the first field takes focus.
-3. **Given** the vendor or project add form, **When** it is open, **Then** its fields are grouped under headed sections (for vendors: Contact, What they do, Manpower, GST, Rates; for projects: Basics, Client, Dates).
-4. **Given** an open form with changes, **When** the staff member closes it, navigates to another page or closes the tab, **Then** they are asked to confirm before the changes are discarded.
-5. **Given** a list, **When** the staff member sorts it (Vendors: name, category, availability, project count; Projects: name, status, expected completion date, progress), **Then** the order changes and the chosen sort is remembered on that browser for the next visit.
-6. **Given** more than 50 matching records, **When** the list is shown, **Then** the first 50 appear with a **Show more** control that adds the next 50.
-7. **Given** no records or no matches, **When** the list is shown, **Then** the Feature 004 FR-031 empty messages and next actions appear.
+**Why this priority**: every other journey uses it.
 
----
-
-### User Story 2 - Organise each project into sections and see who does what (Priority: P1)
-
-Every new project starts with a standard blueprint of sections. Staff can rename, reorder, add and remove sections for that project only, and write a description and notes for each section. Within a section, staff assign one or more vendors already working on the project, with their role in that section. The project page shows each section with its vendors, their contact details and what they do there.
-
-**Why this priority**: The firm needs to know which vendor is responsible for which part of a project, not only who is on the project.
-
-**Independent Test**: Create a project. It has the default sections in order. Rename "Materials" to "Material selection", move it above "Procurement", add a custom section "Landscaping", remove "Budget & Costing", and write a description. A second project still has the unchanged default. Assign two vendors to "Execution" and one of them also to "Site Coordination". Each section shows its vendors with phone and role.
+**Independent Test**: visit every page by mouse and by keyboard at 1280 and 390 pixels, as each role.
 
 **Acceptance Scenarios**:
 
-1. **Given** a new project is created, **When** it is saved, **Then** it gets its own copy of the default blueprint (FR-012), in the default order.
-2. **Given** a project's sections, **When** a staff member renames, reorders, adds or removes one, **Then** only that project changes, and other projects and the default blueprint are unchanged.
-3. **Given** a section, **When** a staff member edits its description or notes, **Then** the text is saved and shown on the project page under that section.
-4. **Given** a section, **When** a staff member assigns a vendor, **Then** the vendor appears inside that section with phone, contact person, categories and their role in the section. If the vendor was not on the project, they are also assigned to the project, and the confirmation says so (FR-015a).
-5. **Given** a vendor assigned to two sections of the same project, **When** the project page is shown, **Then** the vendor appears in both sections, and the vendor record is not duplicated.
-6. **Given** a section assignment, **When** a staff member removes it, **Then** the vendor no longer appears in that section, and the vendor's other section assignments and project assignment are unchanged.
-7. **Given** a section with vendors, **When** a staff member removes the section, **Then** a confirmation names the vendors assigned to it, and after confirming the section and its assignments are kept as removed (read-only), listed under "Removed sections" and no longer shown among the project's current sections. Restore brings it back, with its description and notes, as the last section (FR-010a).
-8. **Given** a vendor's profile, **When** it is shown, **Then** each project in the Projects list names the sections the vendor is assigned to.
-9. **Given** each change to a section or a section assignment, **When** it is saved, **Then** the project's history records it with the person, the time, and the previous and new values (Feature 003 FR-027).
-10. **Given** a project created before this feature, **When** it is opened, **Then** it has no sections and offers **Use the standard blueprint**, which adds the default sections to that project only.
+1. **Given** any signed-in page at desktop width, **When** it opens, **Then** a near-black top bar shows the product mark, Dashboard, Projects and Vendors (and Staff for Administrators), the current one marked in yellow, global search and the profile control.
+2. **Given** an Office Team member or Accountant, **When** any page opens, **Then** no staff-management or invitation control is shown.
+3. **Given** phone width, **When** the menu control is used, **Then** the same destinations open in a panel usable by touch and keyboard.
+4. **Given** a vendor, project or import page, **When** it opens, **Then** breadcrumbs lead back.
+5. **Given** unsaved typed changes, **When** leaving, **Then** confirmation is asked.
+6. **Given** a staff member with no profile picture, **When** the profile control shows, **Then** it shows the default avatar.
 
----
+### User Story 2 - Work a project from its Kanban board (Priority: P1)
 
-### User Story 3 - Know at a glance how the business is doing (Priority: P2)
+Staff open a project and land on its milestone board.
 
-The dashboard opens with counts of vendors and projects, project progress with percentages, recently updated projects, recent activity, and quick actions to add a vendor or project. The Feature 004 deadline groups and attention section stay.
+**Why this priority**: the main work view approved in VM-002.
 
-**Why this priority**: The dashboard is the first page staff see, and today it answers "what is due" but not "what is the state of the business".
-
-**Independent Test**: With seeded data, open the dashboard. Compare each count with the Vendors and Projects lists. Each project's percentage equals its done items divided by its non-archived items. Press **Add vendor** and land on an open vendor form.
+**Independent Test**: open a project with milestones and standalone tasks on desktop and phone, and move a task by drag and by menu.
 
 **Acceptance Scenarios**:
 
-1. **Given** vendors and projects exist, **When** the dashboard opens, **Then** it shows the four FR-020 Business overview counts ("Vendors, all", "Vendors, archived", "Projects, not archived", "Projects in progress") and the six FR-025 tiles ("Vendors", "Planned projects", "Active projects", "On hold projects", "Completed projects", "Archived projects"), each linked to the matching list (FR-021). The archived-project count appears once, on the "Archived projects" tile.
-2. **Given** projects with timeline items, **When** the dashboard shows project progress, **Then** each non-archived, non-completed project shows a bar and a percentage equal to done items over non-archived items, rounded to a whole number, with its health label (Feature 004 FR-016, FR-017).
-3. **Given** a project with no timeline items, **When** the dashboard progress list is shown, **Then** that project is not listed (it is never in progress, FR-020), and the Projects list and project page show "No activities yet" with no bar and no percentage (Feature 004 FR-016a).
-4. **Given** recent changes, **When** the dashboard opens, **Then** "Recently updated projects" lists up to 5 projects by most recent change, and "Recent activity" lists up to 10 recent history entries the person may see, each with who, what and when.
-5. **Given** the dashboard, **When** the staff member presses **Add vendor** or **Add project**, **Then** the matching page opens with its add form open.
-6. **Given** no vendors or projects, **When** the dashboard opens, **Then** each empty section explains what it will show and offers the action that fills it.
-7. **Given** the Feature 004 deadline groups, attention section, Missing update list, recent delays and issues, and the Feature 003 tiles and money permissions, **When** the dashboard opens, **Then** they behave exactly as before, apart from the FR-025 tile labels and the added "Archived projects" tile.
+1. **Given** a project, **When** it is opened, **Then** a summary header shows progress, health, milestones completed and overdue milestones, and the Board tab is selected.
+2. **Given** the board, **When** shown, **Then** each milestone is a horizontal section with Not Started, In Progress and Done columns, followed by a Standalone Tasks section.
+3. **Given** a collapsed milestone, **When** shown, **Then** its name, status, target date, overdue days if overdue, responsible vendors, progress and task count stay visible.
+4. **Given** a task, **When** moved by drag-and-drop or by its action menu, **Then** its status changes; **When** the save fails, **Then** the card returns to its column with a clear message.
+5. **Given** a milestone, **When** viewed, **Then** there is no control to mark it Done or Completed, and no task shows a date or overdue flag.
+6. **Given** phone width, **When** the board is used, **Then** every status group of a milestone is reachable without sideways page scrolling, and tasks move through the action menu.
+7. **Given** a dashboard link to a milestone, **When** followed, **Then** the board opens at that milestone, expanded.
+8. **Given** another tab, **When** chosen and the page reloaded, **Then** the same tab shows.
 
----
+### User Story 3 - Read pages quickly (Priority: P1)
 
-### User Story 4 - Tell archived records apart and bring them back (Priority: P2)
+Staff scan lists, details and statuses without effort.
 
-Vendors and Projects have **Active** and **Archived** views. Archived records carry an Archived badge and muted styling everywhere they appear, and say that archiving keeps everything. Archiving asks for confirmation; restoring is one action for permitted roles.
+**Why this priority**: the main usability problem to solve.
 
-**Why this priority**: Staff currently confuse archived and active records, and fear archiving deletes data.
-
-**Independent Test**: Archive a vendor on two projects. A confirmation explains nothing is deleted. The vendor moves to the Archived view, muted and badged. Its project assignments and history are still readable. Restore it from the Archived view.
-
-**Acceptance Scenarios**:
-
-1. **Given** Vendors or Projects, **When** the page opens, **Then** it shows the Active view, with a switch to the Archived view showing each view's count.
-2. **Given** the Archived view, **When** a staff member searches, filters or sorts, **Then** it works as in the Active view.
-3. **Given** an active record, **When** a staff member chooses Archive, **Then** a confirmation says the record will be hidden from active lists, nothing is deleted, and it can be restored.
-4. **Given** an archived record anywhere (lists, profiles, project vendor cards, sections, dashboard), **When** it is shown, **Then** it carries the Archived badge and muted styling, with text, not colour alone.
-5. **Given** an archived record, **When** a permitted staff member chooses Restore, **Then** it returns to the Active view with a confirmation message, and its assignments, section assignments, documents and history are unchanged.
-6. **Given** an archived vendor, **When** its former projects are opened, **Then** its assignments and section assignments are still shown, marked archived.
-
----
-
-### User Story 5 - Switch to another account from the profile menu (Priority: P3)
-
-A round profile icon with the person's initials sits at the top right. It opens a menu with the person's name, role and email, account information and change password, **Switch user**, and **Sign out**. Switch user asks for confirmation, signs the current person out, and opens sign-in so another staff member can sign in with their own password.
-
-**Why this priority**: Office computers are shared. Switching today means finding Sign out and starting over.
-
-**Independent Test**: Signed in as Office Team, open the icon menu, choose Switch user, confirm, sign in as the Accountant. The icon shows the Accountant's initials and the menu says Accountant. Staff management stays hidden.
+**Independent Test**: compare each referenced page with its screenshot and check the rest against the page patterns.
 
 **Acceptance Scenarios**:
 
-1. **Given** a signed-in staff member, **When** they look at the top right, **Then** a profile icon shows their initials, and its tooltip and accessible name give their name and role.
-2. **Given** the profile menu, **When** it opens, **Then** it shows name, role and email, account information and change password (Feature 001 FR-009, unchanged), Switch user and Sign out, and it works with a keyboard (Feature 004 FR-024).
-3. **Given** Switch user, **When** the staff member confirms, **Then** their session ends exactly as Sign out does, and the sign-in page opens and states that the previous person was signed out. The next person signs in with their own email and password; no account list is remembered.
-4. **Given** a new person signs in after switching, **When** any page is shown, **Then** it reflects only that person's role and permissions, and nothing from the previous person's session is available.
+1. **Given** a page with a POC screenshot, **When** compared at the same width, **Then** hierarchy, spacing, colour and components match, or the deviation is recorded.
+2. **Given** a list page, **When** it opens, **Then** records come before the add form, which opens on request with focus on its first field.
+3. **Given** a milestone status, project status, health, assignment status or financial state, **When** shown on any page, **Then** it has its own text and the treatment in the status table, and is never shown where another kind is expected.
+4. **Given** loading, empty, error or success, **When** it occurs, **Then** the shared pattern for that state shows.
 
----
+### User Story 4 - Complete actions with confidence (Priority: P1)
 
-### User Story 6 - A clean, consistent look that is easy to read (Priority: P3)
+Staff know what an action will do and whether it worked.
 
-Every page uses one visual system: white surfaces, black text and navigation, yellow for primary actions and highlights, and grey for secondary text, borders and muted surfaces. Buttons, inputs, cards, tables, badges, menus and dialogs look and behave the same everywhere.
+**Why this priority**: prevents mistakes with important records.
 
-**Why this priority**: Consistency makes the application learnable. The current dark theme is hard to read in bright offices.
-
-**Independent Test**: Visit every page at 1280 px, 768 px and 375 px. Each uses the same tokens. Every primary action is yellow with black text. Text and controls meet contrast targets, and every control shows a visible focus ring.
+**Independent Test**: save, fail, archive, restore and remove on each record type.
 
 **Acceptance Scenarios**:
 
-1. **Given** any page, **When** it is shown, **Then** surfaces are white or light grey, body text is black or dark grey, and yellow is used only for primary actions, the current navigation item, focus and highlights, never as a large page background.
-2. **Given** any control, **When** it is focused with the keyboard, **Then** a visible focus indicator appears.
-3. **Given** any text or status badge, **When** measured, **Then** it meets the contrast targets in FR-041.
-4. **Given** status, health, assignment and archived markers, **When** shown on any page, **Then** each keeps its text label and has one colour treatment used on every page (Feature 004 FR-028, FR-029).
+1. **Given** a refused save, **When** it returns, **Then** each field and problem is named in plain language and typed values stay.
+2. **Given** removing a vendor from a project, **When** the confirmation shows, **Then** it says the vendor leaves its milestones, its schedules on the project are archived, its section assignments end, and nothing is deleted.
+3. **Given** archiving, **When** the confirmation shows, **Then** it names the record and says it is kept and can be restored.
+4. **Given** a successful action, **When** it finishes, **Then** a short message names the record and action.
 
----
+### User Story 5 - Use it on any device and with any ability (Priority: P1)
 
-### User Story 7 - Find anything and always know where I am (Priority: P3)
+Everyone can use every page.
 
-A global search in the header finds vendors and projects by name and opens them. Detail pages show breadcrumbs. Lists show skeletons while loading, icons have tooltips, dates read the same everywhere, and important actions ask for confirmation.
+**Why this priority**: staff work on phones; accessibility is a PRD requirement.
 
-**Why this priority**: These remove the friction a new staff member meets in the first week.
-
-**Independent Test**: Type part of a vendor name in the header search and open it from the results. The breadcrumb reads "Vendors / <name>". Reload a list and see skeleton rows before data arrives.
+**Independent Test**: complete each core journey at 390 pixels and by keyboard only.
 
 **Acceptance Scenarios**:
 
-1. **Given** the header search, **When** a staff member types 2 or more characters, **Then** up to 5 matching vendors and 5 matching projects appear, archived ones marked, and choosing one opens it.
-2. **Given** a vendor, project or import page, **When** it is shown, **Then** breadcrumbs show the path (for example "Projects / Lake House") and each earlier part opens its page.
-3. **Given** a list or page waiting for data, **When** it loads, **Then** placeholder rows or blocks in the shape of the content appear instead of plain "Loading" text.
-4. **Given** an icon-only control, **When** hovered or focused, **Then** a tooltip names it, and its accessible name matches.
-5. **Given** any date shown, **When** displayed, **Then** it uses one format (for example "9 Nov 2026") and India Standard Time, as Feature 002 FR-003 requires.
+1. **Given** widths of 375, 390, 768 and 1280 pixels, **When** any page opens, **Then** it does not scroll sideways and every action is reachable.
+2. **Given** keyboard only, **When** any journey is completed, including moving a task, **Then** focus is always visible and in order.
+3. **Given** an automated accessibility check, **When** each page is checked, **Then** no WCAG 2.2 A or AA violation is reported.
+
+### User Story 6 - See progress and completion (Priority: P3)
+
+Staff get a small, useful sense of progress.
+
+**Why this priority**: motivating, but not essential.
+
+**Independent Test**: move the last open task to Done.
+
+**Acceptance Scenarios**:
+
+1. **Given** a task is moved to Done, **When** it saves, **Then** the message names the task and shows the project progress VM-002 supplies.
+2. **Given** the last task that is not Done becomes Done, **When** it saves, **Then** the project shows "All tasks done" with a subtle mark and its status is unchanged.
+3. **Given** a project with no tasks, **When** it opens, **Then** no completion cue shows.
+4. **Given** no overdue milestones on active projects, **When** the dashboard opens, **Then** it says so positively.
 
 ### Edge Cases
 
-- **Vendor removed from the project (Feature 004 FR-013c)**: every section assignment of that vendor on that project ends with the project assignment, and is kept as a past section assignment.
-- **Assigning a vendor not on the project**: the vendor is also assigned to the project in the same save (FR-015a). If the project assignment is refused (for example the vendor or project is archived), the section assignment is not saved and the message gives the project-assignment reason.
-- **Vendor with only past assignments on the project**: a new current project assignment is created beside the past ones (Feature 004 FR-013b).
-- **Same vendor assigned twice to one section**: refused; one current assignment per vendor per section.
-- **Renaming a section to a name another current section of the same project uses**: refused with a message naming the existing section. Names are compared without regard to case.
-- **Restoring a section whose name is now used by another current section**: refused; the message names the other section and asks to rename one first (FR-010a).
-- **Removing every section**: allowed; the project shows "No sections" and offers **Use the standard blueprint** and **Add a section**.
-- **Archived project**: sections and section assignments are read-only, as other project details are (Feature 001).
-- **Two staff reorder sections at the same time**: the later save wins, and the earlier person is told the order changed and shown the new order.
-- **Section with a very long description**: shown collapsed to a few lines with **Show more**.
-- **Switch user with an unsaved form**: the unsaved-changes confirmation appears first.
-- **Remembered sort refers to an option that no longer exists**: falls back to the default sort.
-- **Global search with no match**: "No vendors or projects match".
+- Very long milestone, task, vendor or project names wrap without breaking the layout.
+- A milestone with many tasks: columns scroll within the section, not the page.
+- A task is reopened after "All tasks done": the cue disappears.
+- A drag is dropped outside any column: nothing changes.
+- Reduced-motion preference: no animation, including drag effects.
+- 200% zoom: no loss of content or actions.
+- A screenshot shows an unapproved feature: only its visual treatment is used.
 
-## Requirements *(mandatory)*
+## Requirements
 
 ### Functional Requirements
 
-#### Lists and forms (US1)
+#### Visual language
 
-- **FR-001**: The Vendors and Projects pages MUST show the record list, with its search, sort and filters, before the add form.
-- **FR-002**: The add form MUST be closed by default, opened by an **Add vendor** or **Add project** button above the list, and placed below the list. Opening it MUST move focus to its first field.
-- **FR-003**: Add and edit forms MUST group their fields under headed sections. No existing field, rule or message MUST be removed (Feature 001, Feature 004 FR-015).
-- **FR-004**: Vendors MUST be sortable by name, category, availability and project count; Projects by name, status, expected completion date and progress. Each MUST have a default sort (name, ascending).
-- **FR-005**: On Vendors and Projects, the chosen sort and the Active or Archived view MUST be remembered on that browser only, and MUST fall back to the defaults if they cannot be applied. Search text and filters MUST start empty on every visit, apart from filters carried in a link (for example a dashboard count, FR-021). The dashboard keeps Feature 004 D4 (filters reset on every visit).
-- **FR-006**: Lists MUST show 50 records at a time with **Show more**. Counts MUST state the total that match.
-- **FR-007**: Leaving a form with unsaved changes (closing it, navigating, signing out, switching user or closing the tab) MUST ask for confirmation. This applies to: the vendor and project add forms, the Edit project form, a section's name, description and notes while being edited, the section-assignment role while being edited, and the change-password form. Forms that save on a single action without typed text (selects and buttons only) are exempt.
+- **VM-005-FR-001** [Superseded | PRD FR-16, 7.2 | H 005/FR-033]: One set of named colour tokens MUST be used: near-black navigation and prominent headers, warm off-white page backgrounds, white cards with subtle grey borders and restrained rounding, and yellow for active navigation, highlights, progress and selected actions. Primary buttons MUST be near-black with white text; a yellow button MAY mark one attention action per page. Yellow MUST NOT be a page or large-panel background, or text on a light background.
+- **VM-005-FR-002** [Preserved | PRD FR-16 | H 005/FR-034, 005/FR-035]: Buttons, inputs, cards, tables, badges, menus, dialogs and messages MUST each have one style with hover, active, focus and disabled states. Type, spacing and radii MUST each follow one scale.
+- **VM-005-FR-003** [Improved | PRD FR-16, 9.4 | H 005/FR-036, 004/FR-029]: Every status MUST show its own text in a pill with the treatment below. Each kind of status MUST appear only where that kind is meant: milestone status on milestones, task status on tasks, project status and health as two separate pills on projects, assignment status on vendor links, financial states on financial records.
 
-#### Project sections (US2)
+  | Treatment | Colour | Statuses from VM-001, VM-002 and VM-004 |
+  |---|---|---|
+  | Neutral | Grey | Not Started (task, milestone, assignment), Planned, On hold, No milestones, Archived |
+  | Under way | Soft yellow | In Progress (task, milestone, assignment), Active, Ongoing |
+  | Complete | Green | Done, Completed (milestone, project, assignment, health) |
+  | Late | Amber | Overdue (with days), Delayed |
+  | Refused | Red | Error messages |
 
-- **FR-008**: Each project MAY have any number of sections. A section has a name (1 to 80 characters), a position, an optional description and optional notes (each up to 5,000 characters), and audit columns.
-- **FR-009**: Staff MUST be able to add, rename, reorder and remove a project's sections, and edit their description and notes. These changes MUST affect only that project.
-- **FR-010**: Removing a section MUST keep it as a removed section, with who removed it and when, readable in history, and MUST NOT delete it.
-- **FR-010a**: The project page MUST list removed sections under "Removed sections" (read-only, with who removed them and when). **Restore** MUST put the section back as the last current section with its name, description and notes. Its section assignments stay past; vendors are assigned again by hand. Restoring is recorded in the project's history. A restore whose name matches a current section (compared without regard to case) is refused with a message asking to rename one of them first.
-- **FR-011**: Section names MUST be unique among a project's current sections, compared without regard to case.
-- **FR-012**: The default blueprint is this ordered list, the same for every new project: Project Overview, Client Information, Scope of Work, Design & Planning, Drawings / Documentation, Procurement, Materials, Execution, Site Coordination, Budget & Costing, Timeline, Milestones, Deliverables, Snagging, Completion (15 sections). Every section, including Procurement and Budget & Costing, holds only text (description and notes): no amounts, quotations, orders or other Phase 2 or Phase 3 functions (FR-048).
-- **FR-013**: Creating a project MUST give it its own copy of the default blueprint. The project's existing `CREATED` history entry records this in its details (`blueprint_applied` with the 15 section names); no separate history entry is added at creation. Projects created before this feature MUST NOT receive sections automatically, from the migration, the seed or any other path; they offer **Use the standard blueprint**, which adds the default sections to that project once and records `BLUEPRINT_APPLIED`.
-- **FR-014**: The default blueprint itself is fixed in this feature and is not editable by staff.
+  Staff account and invitation statuses MUST show exactly the statuses and marks VM-001 defines, only where VM-001 shows them (staff management, Administrators only, VM-005-FR-032). VM-005 MUST NOT add, rename or merge any of them. Treatments:
 
-#### Section assignments (US2)
+  | Treatment | VM-001 account and invitation statuses | VM-001 source |
+  |---|---|---|
+  | Neutral | Pending invitation; Replaced (an invitation superseded by a fresh one, an invitation status rather than an account state); Revoked | VM-001-FR-008, FR-036, FR-037 |
+  | Under way | Active (invitation accepted, account active); Awaiting verification (contact OTP not yet completed) | VM-001-FR-036; Section 15.1, AUD-15.2 and AUD-15.7 |
+  | Late | Expired invitation; Requires contact correction; Password change required | VM-001-FR-003, FR-036; Section 15.1, AUD-15.5 and AUD-15.7; VM-001-FR-072 |
 
-- **FR-015**: A section MAY have any number of section assignments. Each links one vendor to one section, with an optional role in the section (up to 120 characters) and audit columns.
-- **FR-015a**: Assigning a vendor to a section of a project where the vendor has no current project assignment MUST, in the same save, create a current project assignment (role, scope and note empty) under the Feature 004 rules: the same refusals as assigning a vendor to the project (Feature 001 FR-025, FR-026), the same history entries (Feature 004 FR-013d), and a confirmation naming both ("Vendor assigned to project and to <section>"). If either cannot be saved, neither is saved.
-- **FR-015b**: Removing a vendor from the project (Feature 004 FR-013c) MUST end every current section assignment of that vendor on that project, recording each in history. Removing a vendor's last section assignment MUST NOT remove the project assignment.
-- **FR-016**: A vendor MUST have at most one current assignment per section, and MAY be assigned to many sections and many projects. Section assignments MUST reference the existing vendor record; no vendor data is copied.
-- **FR-017**: Removing a section assignment, or ending it because its project assignment or section was removed, MUST keep it as a past section assignment with who and when, and MUST NOT delete it.
-- **FR-018**: The project page MUST show each current section with its description, notes and current section assignments (vendor name linked to the profile, phone, contact person, categories, role in the section, and archived marker). The vendor profile MUST name, for each project, the sections the vendor is assigned to.
-- **FR-019**: Every change to sections and section assignments MUST be recorded in the project's history, and section-assignment changes also in the vendor's history, with person, time, and previous and new values (Feature 003 FR-027, FR-028).
+  "Awaiting verification", "Requires contact correction" and "Password change required" are marks on an account, not separate account states; each shows beside the account's own status. If VM-001 adds or renames a status, this table follows VM-001.
 
-#### Dashboard overview (US3)
+  Financial records MUST show exactly the states and labels VM-006 supplies. VM-005 MUST NOT add, rename, merge or redefine any financial state. Treatments for the VM-006 states:
 
-- **FR-020**: The dashboard's Business overview MUST show exactly these four counts, each with its label as written: "Vendors, all" (archived included), "Vendors, archived", "Projects, not archived" and "Projects in progress". Non-archived vendors, the per-status project counts (Planned, Active, On hold, Completed) and archived projects are shown on the FR-025 tiles and are not repeated in the Business overview; the archived-project count appears once on the dashboard, on the "Archived projects" tile. "In progress" means a non-archived project whose status is not Completed and whose progress (Feature 004 FR-016) is above 0% and below 100%. A project with no timeline items is never in progress.
-- **FR-021**: Each count MUST open the list it counts, with the matching view and filters applied: vendors all → Vendors with both views counted (Active view open); vendors archived → Vendors, Archived view; projects not archived → Projects, Active view; projects in progress → Projects, Active view filtered to in progress (the same FR-020 rule). The "Archived projects" tile (FR-025) opens Projects, Archived view. The in-progress filter is shown and clearable like any other filter.
-- **FR-022**: Project progress MUST be done items over non-archived items (Feature 004 FR-016), shown as a bar and a whole-number percentage, for each non-archived project whose status is not Completed, sorted by lowest percentage first, up to 10, with a link to the full Projects list.
-- **FR-023**: "Recently updated projects" MUST list up to 5 non-archived projects by their most recent change (project, section, assignment or timeline change), with the change time. "Recent activity" MUST list the 10 most recent history entries for vendors and projects, with who, what and when. Client-advance entries follow Feature 003 FR-017 and FR-025 and are shown only to roles that may see amounts.
-- **FR-024**: The dashboard MUST offer **Add vendor** and **Add project** quick actions that open the matching page with its add form open.
-- **FR-025**: The Feature 004 dashboard (deadline groups, attention section, Missing update, recent delays and issues) and the Feature 003 tiles and their permissions MUST be kept. The count tiles MUST be exactly six, labelled as written: "Vendors" (not archived), "Planned projects", "Active projects", "On hold projects", "Completed projects" (each counting non-archived projects in that status) and "Archived projects" (archived projects of any status, opening Projects, Archived view). The FR-020 counts are additions; no count on a tile is shown a second time.
+  | Treatment | VM-006 states and labels |
+  |---|---|
+  | Neutral | Draft, Withdrawn, Cancelled, Reversed, the "superseded" label on an earlier approval, and the label "Matches superseded approval (revision n)" shown beside a purchase order's own state pill (VM-006-FR-031; SET-12) |
+  | Under way | Submitted, Under review. A Submitted record also carries the text "Awaiting verification" (VM-006-FR-044); this is a label, not a separate state |
+  | Complete | Verified, Approved |
+  | Refused | Rejected |
 
-#### Archived records (US4)
+  "Needs closing: approval superseded" is a plain list heading with no status pill or colour (VM-006-FR-031; SET-12). If VM-006 adds or renames a state, this table follows VM-006.
 
-- **FR-026**: Vendors and Projects MUST each offer an Active view (default) and an Archived view, showing each view's count. This replaces the "Include archived" checkbox; search, sort and filters work in both views.
-- **FR-027**: Archived records MUST carry the shared Archived badge and muted styling on every page, and MUST state "Archived records are kept and can be restored".
-- **FR-028**: Archiving a vendor or project MUST ask for confirmation that explains nothing is deleted. Restoring MUST NOT ask, and MUST show a confirmation message (Feature 004 FR-026). Permissions are unchanged (Feature 001 FR-010).
-- **FR-029**: Archiving and restoring MUST NOT change assignments, section assignments, documents, schedules or history.
+- **VM-005-FR-004** [New | PRD 7.2]: Headings MUST be bold and compact and figures aligned so columns compare easily, following the screenshots.
+- **VM-005-FR-005** [New | PRD 7.3]: Each page with a screenshot MUST be compared at that screenshot's width. Other pages MUST follow the same patterns. Every deviation MUST be recorded in the decisions log and approved where it changes the intended design.
 
-#### Profile menu and switching (US5)
+#### Shell and navigation
 
-- **FR-030**: Every signed-in page MUST show a profile icon at the top right with the person's initials (first letters of the first two words of the name), and a tooltip and accessible name with name and role.
-- **FR-031**: The profile menu MUST contain name, role and email, account information (the date the account was created), change password (Feature 001 FR-009, unchanged), **Switch user** and **Sign out**, and MUST be usable with a keyboard (Feature 004 FR-024).
-- **FR-032**: Switch user MUST ask for confirmation, then end the current session exactly as Sign out does, then show sign-in with a message naming who was signed out. No staff member MAY act as another, and no password MAY be stored in the browser by this feature.
+- **VM-005-FR-006** [Superseded | PRD 7.3 | H 004/FR-025]: Navigation MUST be one level in a top bar, replacing the sidebar, marking the current section. It MUST show only existing areas: Dashboard, Projects, Vendors and, for Administrators, Staff. Every page reachable today MUST stay reachable.
+- **VM-005-FR-007** [Improved | PRD FR-16 | H 004/FR-024, 005/FR-030, 005/FR-031]: A profile control at the top right MUST show the staff member's profile picture, or the default avatar when there is none (VM-001-FR-032), with an accessible name of their name and role. It MUST open a keyboard-usable menu with name, role, verified contact details, account date, Profile, Change password, Switch user (VM-001-FR-023) and Sign out.
+- **VM-005-FR-008** [Preserved | PRD FR-16 | H 005/FR-038]: Vendor, project and import pages MUST show breadcrumbs.
+- **VM-005-FR-009** [New | PRD 3.1, 9.4]: At phone width the top bar MUST collapse to a menu control that opens the same destinations, closes on selection and Escape, and returns focus.
+- **VM-005-FR-032** [New | PRD FR-13, FR-16]: Staff-management, invitation and role controls MUST show only to Administrators. Switch user MUST only end the session and return to sign-in; no control may let one staff member act as another.
 
-#### Visual system (US6)
+#### Project page and Kanban board
 
-- **FR-033**: The application MUST use one set of named colour tokens: white and near-white surfaces, black and near-black text and navigation, grey for secondary text, borders, dividers and muted surfaces, and yellow for primary actions, the current navigation item, focus and highlights. Yellow MUST NOT be used as the background of a page or a large panel.
-- **FR-034**: Buttons (primary, secondary, danger, link), inputs, selects, checkboxes, cards, tables, badges, menus, dialogs, toasts and tooltips MUST each have one style used on every page, with defined hover, active, focus and disabled states.
-- **FR-035**: Typography, spacing and corner radii MUST each follow one scale used on every page.
-- **FR-036**: The Feature 004 status, health, assignment-status and archived markers MUST keep their text and get one colour treatment each in the new palette (Feature 004 FR-028, FR-029).
+- **VM-005-FR-013** [Improved | PRD 7.4]: A project MUST open to its Kanban board (VM-002-FR-018) as the first and default tab, below a summary header showing progress, health, milestones completed and overdue milestones (VM-004-FR-018). Other existing project areas MUST be in further labelled tabs. Every area, its links from other pages and its place on reload MUST be kept. The List/Timeline view (VM-002-FR-032) MUST be a view switch within the Board tab.
+- **VM-005-FR-033** [New | PRD FR-06, FR-16]: The board MUST show each milestone as a horizontal section with Not Started, In Progress and Done columns, then a Standalone Tasks section. Sections MUST collapse and expand; a collapsed section MUST still show name, status, target date, overdue days when overdue, responsible vendors, progress and task count (VM-002-FR-024). Completed milestones MAY start collapsed.
+- **VM-005-FR-034** [New | PRD FR-06, 9.4]: Task cards MUST move by drag-and-drop and by an action menu offering the other two statuses, operable by keyboard and touch (VM-002-FR-022, FR-023). A failed save MUST return the card to its column with a plain message.
+- **VM-005-FR-035** [New | PRD FR-06]: Milestone status and progress MUST be shown read-only. No control may mark a milestone Done or Completed, or set a progress percentage (VM-002-FR-026, FR-031).
+- **VM-005-FR-036** [New | PRD FR-06]: Task cards MUST show no date and no overdue flag. Tasks in a milestone MUST show the milestone's responsible vendors; standalone tasks MUST show Firm team (VM-002-FR-015).
+- **VM-005-FR-037** [New | PRD FR-06, 9.4]: At phone width, each milestone section MUST show its three status groups one below another, each with its count, without sideways page scrolling. Task status MUST be changeable by the action menu, and drag-and-drop MUST remain available wherever the device supports it (VM-002-FR-022).
+- **VM-005-FR-038** [New | PRD FR-15]: A dashboard or overview link to a milestone MUST open the board at that milestone, expanded, showing its tasks.
 
-#### Navigation and feedback (US7)
+#### Page patterns and forms
 
-- **FR-037**: The header MUST offer a global search over vendor names and phones and project names and client names, showing up to 5 of each with archived ones marked.
-- **FR-038**: Vendor, project and import pages MUST show breadcrumbs.
-- **FR-039**: Loading lists and pages MUST show placeholders in the shape of the content.
-- **FR-040**: Icon-only controls MUST have a tooltip and an accessible name. Hover details MUST NOT hide information that is not also available without hovering.
-- **FR-041**: Body text MUST have a contrast ratio of at least 4.5:1 and large text, icons and control borders at least 3:1 against their background. Every focusable control MUST show a visible focus indicator.
-- **FR-042**: Dates MUST be shown as day, short month and year (for example "9 Nov 2026"), and date-times also with 24-hour time, in India Standard Time. Date inputs keep the browser's date picker.
-- **FR-043**: Confirmation dialogs MUST be used for archiving, removing a vendor from a project, removing a section, removing a section assignment and switching user. Each MUST name the record and the consequence, and MUST be operable with a keyboard, with focus returned afterwards.
-- **FR-044**: Successful actions MUST show the Feature 004 FR-026 confirmation message, styled as a toast in the new visual system. Errors keep Feature 004 FR-027 wording.
-- **FR-045**: Every page MUST be usable at 375 px, 768 px and 1280 px without sideways page scrolling (Feature 004 FR-030, extended to tablet width).
+- **VM-005-FR-010** [Preserved | PRD 7.4 | H 005/FR-001, 005/FR-002]: List pages MUST show records before the add form, which opens by a button and takes focus.
+- **VM-005-FR-011** [Preserved | PRD 7.4 | H 005/FR-003]: Forms MUST group fields under headings and keep every field, rule and message.
+- **VM-005-FR-012** [Preserved | PRD 7.4 | H 005/FR-007]: Leaving a form with unsaved typed changes MUST ask for confirmation. This covers the forms covered today and the new profile, milestone and task forms.
+- **VM-005-FR-014** [New | PRD 7.4]: Tables MUST have readable headers, right-aligned amounts and counts, and a phone layout in which each value keeps its label.
+- **VM-005-FR-015** [New | PRD 7.4]: Sections and vendor links MUST be scannable as cards or rows with one clear primary action each, keeping VM-004 behaviour. Section assignments MUST NOT be presented as milestone or task responsibility.
+- **VM-005-FR-039** [New | PRD 7.4]: Project work MUST be called Milestone and Task. "Target date" applies only to milestones. "Activity", "item" and task "deadline" MUST NOT be used for project work.
 
-#### Access and integrity
+#### Feedback and action safety
 
-- **FR-046**: Every new view and action MUST require a signed-in, active staff member, checked on the server. All three roles MAY view and change sections and section assignments, as for vendor-project links (Feature 001 FR-010). No new role or permission is introduced.
-- **FR-047**: New stored records MUST follow Constitution Principle III: audit columns, kept rather than deleted, and schema changes only through committed, reviewed migrations. The migration MUST NOT change or delete existing records.
-- **FR-048**: This feature MUST NOT include a logo, favicon or product name change, budget or cost amounts, quotations, purchase or work orders, invoices, payments, reminders, a Gantt view or charts beyond progress bars, or any staff member acting as another.
+- **VM-005-FR-016** [Preserved | PRD 7.4 | H 004/FR-026, 005/FR-044]: A successful action MUST show a short message naming the record and action.
+- **VM-005-FR-017** [Preserved | PRD 7.4 | H 004/FR-027]: Refusals MUST name fields and problems plainly, say when a role is not allowed, and never show internal details.
+- **VM-005-FR-018** [Preserved | PRD 7.4 | H 004/FR-031]: Each empty list MUST state its message and, where allowed, the next action, using the wording the owning module gives.
+- **VM-005-FR-019** [Preserved | PRD 7.4 | H 005/FR-039]: Loading MUST show placeholders in the shape of the content.
+- **VM-005-FR-020** [Improved | PRD 7.4, 9.2 | H 005/FR-043, 005/FR-028]: Archiving, removing and switching user MUST ask for confirmation, operable by keyboard with focus returned. Each confirmation MUST describe the action's actual consequence as the owning module defines it. Archive and removal confirmations MUST name the record and its consequences, for example VM-004-FR-003 for removing a vendor from a project, and MUST say that nothing is deleted where that is true of the action. The Switch user confirmation MUST say that the current session ends and the sign-in screen opens (VM-001-FR-023). Restoring MUST NOT ask.
+- **VM-005-FR-021** [Preserved | PRD 7.4 | H 005/FR-027]: Archived records MUST carry the shared badge and muted style and say they are kept and restorable.
+- **VM-005-FR-022** [Preserved | PRD FR-16 | H 005/FR-042]: Dates MUST show day, short month and year, and date-times 24-hour, in India Standard Time.
+- **VM-005-FR-023** [New | PRD 7.4]: If one part of a page fails to load, that part MUST say so and offer retry while the rest works.
+- **VM-005-FR-040** [New | PRD 9.2]: The interface MUST offer no permanent deletion of any record beyond what an approved specification allows, such as a staff member removing their own profile picture, which VM-001 approves (VM-001 US-04 scenario 4; FR-027, FR-032). Financial actions MUST show only to roles VM-006 allows, MUST ask for the reasons VM-006 requires, and amounts MUST show only as VM-006 supplies them.
 
-### Non-Functional Requirements
+#### Accessibility and responsiveness
 
-- **NFR-001**: Every page MUST load in under 2 seconds, and the global search MUST show results within 1 second of the last keystroke, with 200 vendors, 50 projects and 20 sections per project (Feature 004 NFR-001).
-- **NFR-002**: Every count, percentage and section list MUST reflect the data saved at the moment the page or result is shown (Feature 004 NFR-002).
-- **NFR-003**: Accessibility: WCAG 2.1 AA contrast (FR-041), full keyboard operation, visible focus, focus trapped inside open dialogs and returned afterwards, and text labels on every status (Feature 004 FR-028).
-- **NFR-004**: Responsive at 375 px, 768 px and 1280 px without sideways page scrolling (FR-045).
-- **NFR-005**: Wording is plain English for staff; no internal names, codes or "link" terminology appear on screen (Feature 004 NFR-005).
-- **NFR-006**: No new runtime dependency is added unless the plan justifies it against Constitution Principle II.
-- **NFR-007**: Every server change keeps Feature 001 to 004 behaviour, and the full Feature 001 to 004 test suites pass (SC-008).
+- **VM-005-FR-024** [Improved | PRD 9.4 | H 005/FR-041]: The application MUST meet WCAG 2.2 AA, including 4.5:1 for body text, 3:1 for large text, icons and control edges, and a visible focus indicator on every control and on near-black surfaces.
+- **VM-005-FR-025** [Preserved | PRD 9.4 | H 004/FR-028, 005/FR-040]: Status MUST be text as well as colour. Icon-only controls MUST have a name and tooltip, and hover MUST NOT hide information available nowhere else.
+- **VM-005-FR-026** [Improved | PRD 9.4 | H 004/FR-030, 005/FR-045]: Every page MUST work at 375, 390, 768 and 1280 pixels without sideways scrolling. Visual comparison uses screenshot widths where they exist, otherwise 1280 and 390.
+- **VM-005-FR-027** [New | PRD 9.4]: Touch targets MUST be at least 44 pixels on phones, and content MUST stay usable at 200% zoom and with reduced motion.
 
-### Key Entities *(include if feature involves data)*
+#### Progress cues
 
-- **Project section**: belongs to one project. Name, position, description, notes, removed (when and by whom), audit columns. Many per project.
-- **Section assignment**: links one vendor to one project section, with an optional role in the section, removed (when and by whom), and audit columns. Many per section; a vendor has many across sections and projects.
-- **Default blueprint**: the fixed, ordered list of section names in FR-012. Not stored per project; copied into a project's sections when it is created or when **Use the standard blueprint** is chosen.
-- **Remembered list preferences**: the sort and the Active or Archived view, per browser, not stored on the server.
+- **VM-005-FR-028** [Improved | PRD 7.5]: When a task moves to Done, the message MUST name it and show the project progress supplied by VM-002-FR-030. When that progress is 100% with at least one task, the project MUST show "All tasks done" without changing any status. No cue shows for a project with no tasks.
+- **VM-005-FR-029** [Improved | PRD 7.5]: The dashboard MUST say positively when no active project has an overdue milestone. No missing-update message may appear.
+- **VM-005-FR-030** [New | PRD 7.5]: Cues MUST be worked out from existing records, store nothing, compare no people, and use no points, streaks, badges or leaderboards.
+- **VM-005-FR-031** [New | PRD 3.1]: The overhaul MUST NOT change any permission, calculation, validation or stored record.
 
-### Data Model Implications
+### Key Entities
 
-- **New**: project sections and section assignments (above), each with audit columns and removal fields, following the Feature 004 pattern for past assignments. One current section name per project (compared without case) and one current assignment per vendor per section, each enforced in the database.
-- **History**: new history actions for section added, renamed, reordered, described, removed, restored and blueprint applied through **Use the standard blueprint** (recorded on the project; at project creation the blueprint is recorded inside the existing `CREATED` entry, FR-013), and for section assignment added, edited and removed (recorded on both the vendor and the project, as Feature 004 assignment events are). History entries keep targeting the vendor and the project; no new history target is needed.
-- **Unchanged**: vendors, projects, vendor-project assignments, timelines, documents, client advances and staff accounts keep their columns. No column is removed or rewritten, and no existing record is changed by the migration (FR-047).
-- **Migration**: one additive migration on this branch that creates the new tables and history actions and inserts no rows, reviewed before it is applied to any shared database. It is applied to the development database only with the product owner's approval.
+None. This module stores nothing.
 
-### System Impact
+### Page coverage
 
-- **Screens**: the app shell (header with global search, breadcrumbs, profile icon and menu, toasts), Dashboard, Vendors, Vendor profile, Projects, Project page (new Sections area), sign-in (switch-user message), and every form, dialog and list for the visual system.
-- **Server**: new section and section-assignment actions with validation and history; project creation copies the default blueprint; the vendor-to-project assignment action is reused for the auto-assignment (FR-015a), in the same save; removing a project assignment ends its section assignments (FR-015b); dashboard counts, progress list, recently updated projects and recent activity; global search; Active and Archived views use the existing archived filter.
-- **Unchanged server behaviour**: sign-in, sign-out, sessions and roles; Feature 004 assignment statuses, health, deadline groups and flags; import, documents and client advances.
-- **Seed**: the demo seed adds sections and section assignments to the projects it creates, using find-or-create only (Feature 004 FR-035).
+| Screenshot | Shows | Used for | Not approved by it |
+|---|---|---|---|
+| `Screenshot 2026-11-19 122618.png` | Sign-in | Sign-in, forgot-password and invitation-acceptance layout | SMS code sign-in; sign-in stays identifier and password (VM-001-FR-011) |
+| `Screenshot 2026-11-19 122654.png` | Invite team | Staff and invitation page table and pill styling | Setup wizard, extra roles, "Sees money", Tally |
+| `Screenshot 2026-11-19 122724.png` | Dashboard | Dashboard layout with VM-004 figures | Vendor pending, cost versus plan, quotes waiting, Tally upload, contract value |
+| `Screenshot 2026-11-19 122809.png` | Projects list | Projects, Vendors, Client advances and Import history lists | Project codes, type, lead, stage |
+| `Screenshot 2026-11-19 122900.png` | New project form | Add and edit forms | Work packages, project lead, contract value |
+| `Screenshot 2026-11-19 123028.png` | Project detail timeline | Project header, tabs and cards around the Kanban board | Gantt bars (VM-002 out of scope) |
+| `Screenshot 2026-11-19 123103.png` | BOM / modular kitchen | Table pattern for Client finance, schedules, pricing and imports | Bills of materials and quote requests (VM-008) |
+| `Screenshot 2026-11-19 123224.png` | Client progress report preview | Card and document styling for history and documents | Client reports, external sharing or WhatsApp links |
+
+Pages without a screenshot (vendor detail, Kanban board, profile, phone layouts, dialogs, loading, empty and error states) are proposed from these patterns and approved at visual review (DEC-04).
+
+## Success Criteria
+
+- **SC-001**: Every page in the coverage table is reviewed at its comparison widths with deviations recorded.
+- **SC-002**: Automated accessibility checks (Playwright, DEC-19) report no WCAG 2.2 A or AA violation on any page, and the required manual accessibility review finds no unresolved issue. Automated checks supplement the manual review and do not certify full WCAG conformance.
+- **SC-003**: At least 4 of 5 pilot users complete each core journey, including moving a task, without help.
+- **SC-004**: Every page reachable before the overhaul is reachable after it.
+- **SC-005**: No existing behavioural test is weakened. Style tests change only where FR-001, FR-003 or FR-006 supersede them.
+
+## Test scenarios
+
+Beyond the acceptance scenarios: long text; 200% zoom; reduced motion; keyboard-only journeys including moving a task; focus on near-black surfaces; deep links into project tabs and milestones; tables as cards at 390 pixels; board at 375 pixels; failed task move; partial page failure; each role's navigation; profile with and without a picture; every status shown with its own text and treatment.
 
 ## Dependencies
 
-- Feature 004 (branch `004-dashboard`, commit `ab87bc0`): project assignments, past assignments, progress, health, deadline groups, profile menu, confirmations and error wording. Feature 004's open tasks T063 (quickstart demonstration) and T064 (walkthrough) are not blocked by this feature, but its demonstration will show the Feature 004 screens, not these.
-- The development database has the Feature 004 migration applied (2026-11-09). This feature's migration builds on it.
-- Feature 001 roles and assignment rules (FR-010, FR-025, FR-026); Feature 003 history (FR-027, FR-028) and tiles (FR-023 to FR-026).
+- VM-001 to VM-004 and VM-006 supply content and rules. Style foundations come first; pages follow module by module. The Kanban board presentation needs VM-002's milestone and task model.
 
-## Risks
+## Out of scope
 
-| Risk | Impact | Mitigation |
-|---|---|---|
-| The theme change touches every page and breaks existing tests that check classes or text | Many test failures, hidden regressions | Keep every text label and accessible name; change only tokens and component styles; run all Feature 001 to 004 suites at each checkpoint |
-| Auto-assigning to the project from a section (FR-015a) creates project assignments staff did not expect | Confusing project vendor lists | The confirmation names both actions; history records both; the project assignment can be removed as in Feature 004 |
-| Two kinds of assignment (project and section) confuse staff | Wrong vendor contacted | The project page shows sections with their vendors, and the vendor card lists that vendor's sections |
-| A large blueprint makes project pages long | Slow reading on phones | Sections collapse; long descriptions show a few lines with Show more |
-| Yellow on white fails contrast | Unreadable text | Yellow is used behind black text and for borders and focus, never for text on white (FR-041) |
-| A remembered Archived view or sort surprises staff on return | Records seem missing | Only sort and view are remembered (FR-005); the current view is always labelled with both counts |
-| The visual change is large for one pull request | Hard review | The plan splits delivery by user story; P1 stories ship first |
+- [Superseded | PRD 7.2 | H 005/FR-048] The historical ban on logo and name changes is replaced by the approved direction: the POC placeholder mark may be used until ICON supplies brand files. Budgets, quotations to vendors, reminders and acting as another person stay excluded.
+- Any feature shown in a screenshot that the PRD has not approved, including client reports and external sharing.
+- Manual milestone completion, task dates, task overdue flags and missing-update messages.
+- Dark mode. Native or offline use.
 
-## Success Criteria *(mandatory)*
+## Recommendations (not requirements)
 
-### Measurable Outcomes
+- A milestone-completion acknowledgement is listed in VM-002 as a recommendation awaiting approval, so it is not included here.
+- Board filters, quick-add task and density options (VM-002 recommendations) would need approval before VM-005 presents them.
 
-- **SC-001**: On Vendors and Projects at 1280 px, the first existing record is visible without scrolling.
-- **SC-002**: A staff member new to the system can say which vendor is responsible for a named section of a project within 20 seconds of opening the project.
-- **SC-003**: A staff member can rename, reorder and add a section in one project, and confirm a second project is unchanged, in under 2 minutes.
-- **SC-004**: Every dashboard count equals the count of the list it opens, and every progress percentage equals done over non-archived items, for 100% of seeded projects.
-- **SC-005**: In a walkthrough with 5 tasks (find a vendor, add a project, assign a vendor to a section, archive and restore a vendor, switch user), a staff member new to the system completes at least 4 without help.
-- **SC-006**: 100% of text and controls checked meet FR-041, and every page passes a keyboard-only check (reach and operate every control, see focus).
-- **SC-007**: Every page loads in under 2 seconds with 200 vendors and 50 projects, as Feature 004 NFR-001 requires.
-- **SC-008**: Every Feature 001 to 004 automated test passes, apart from cases this spec supersedes and names in the Backward Compatibility table.
+## Assumptions and unresolved decisions
 
-## Backward Compatibility
-
-| Earlier requirement | Before | After |
-|---|---|---|
-| Feature 001 FR-014 (include archived checkbox) | One list with an "Include archived" checkbox | Active and Archived views (FR-026); search and filters unchanged |
-| Feature 004 FR-024 (profile menu) | Name button with menu | Initials icon with the same menu plus account information and Switch user (FR-030 to FR-032) |
-| Feature 004 FR-028, FR-029 (markers) and the dark navy theme (PR #3) | Dark theme | White, black, yellow and grey system (FR-033 to FR-036); every marker keeps its text |
-| Feature 004 FR-039 (configurable project modules, section assignments, new visual identity were outside Feature 004) | Excluded | Specified here, as Feature 005 |
-| Feature 001 and 004 page layout (add form above list) | Form first | List first, form collapsed below (FR-001, FR-002) |
-| Feature 003 FR-023 (count tiles) | Five tiles labelled "… not archived" | Six tiles without "not archived" in their labels, the sixth being "Archived projects" (FR-025); counts and links of the first five unchanged |
-
-Unchanged: authentication, sessions, passwords and roles; vendor-project assignment rules and statuses (Feature 004); timelines, flags, deadline groups and attention rules; import, documents, client advances and their permissions; history behaviour.
-
-## Assumptions
-
-- "Active vendors" means vendors that are not archived; vendors have no other active state.
-- Recently used accounts are not remembered for switching; each person signs in with their own email and password.
-- The remembered sort and view use the browser's own storage and may be lost when it is cleared.
-- Section assignments do not change Feature 004 assignment status, which stays derived from timeline items.
-- The demo seed (Feature 004 FR-032 to FR-035) gains sections and section assignments for the projects it creates, using find-or-create only.
-- Tablet means 768 px wide (confirmed by the owner); Feature 004's 375 px and 1280 px widths still apply.
-- The visual system is defined in this feature's plan as named tokens; exact colour values are chosen to meet FR-041.
+- ASM-02: fonts are identified by eye; the plan proposes a match for visual review.
+- DEC-04: layouts without a reference are approved at visual review. DEC-05: ICON brand files.
+- DEC-19 (decided 2026-11-30): Playwright is the browser functional and regression testing tool, for development and CI only. Manual visual and accessibility reviews remain required; automated checks supplement them and do not certify full WCAG conformance.
