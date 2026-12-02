@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../db';
 import { stampCreate, stampUpdate } from '../../lib/audit';
+import { diffFields, recordHistory } from '../../lib/history';
 import { HttpError } from '../../lib/http';
 import { moneyString } from '../../lib/money';
 import { conflictingBookings, timeProblem, type Booking } from '../../lib/overlap';
@@ -11,8 +12,15 @@ import { planClearPrice, planFixedPrice, type StoredPrice } from '../../lib/pric
 import { asyncRoute } from '../async-route';
 
 // Price and costing-sheet changes lock the schedule row so two of them never run against the same pricing mode.
+// VM-002 FR-061 (T038): they are refused while the schedule's project is archived; its records stay readable.
 export async function lockSchedule(tx: Prisma.TransactionClient, id: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM work_schedules WHERE id = ${id}::uuid FOR UPDATE`;
+  const schedule = await tx.workSchedule.findUnique({ where: { id }, select: { project: { select: { archived: true } } } });
+  if (schedule?.project.archived) throw projectArchived();
+}
+
+function projectArchived(): HttpError {
+  return new HttpError(409, 'This project is archived. Its schedules, prices and costing sheets are read-only until it is restored.', { code: 'PROJECT_ARCHIVED' });
 }
 
 function storedPrices(
@@ -28,6 +36,8 @@ function storedPrices(
 
 const scheduleSchema = z.object({
   vendor_id: z.string().uuid(),
+  // VM-002 FR-039, FR-041: every new or edited schedule is for a milestone of its project.
+  milestone_id: z.string({ required_error: 'Choose a milestone.', invalid_type_error: 'Choose a milestone.' }).uuid('Choose a milestone.'),
   task: z.string().trim().min(1, 'Task is required.'),
   work_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date is required.'),
   start_time: z.string(),
@@ -46,10 +56,27 @@ function asDate(value: Date): string {
   return value.toISOString().slice(0, 10);
 }
 
+// VM-002 (FR-039): a schedule's milestone must be on the schedule's project and not archived.
+async function requireMilestone(milestoneId: string, projectId: string) {
+  const milestone = await prisma.milestone.findUnique({ where: { id: milestoneId } });
+  if (!milestone || milestone.projectId !== projectId) {
+    throw new HttpError(409, 'That milestone belongs to another project.', { code: 'MILESTONE_NOT_ON_PROJECT' });
+  }
+  if (milestone.archived) throw new HttpError(409, 'This milestone is archived. Restore it before scheduling work for it.', { code: 'MILESTONE_ARCHIVED' });
+  return milestone;
+}
+
+// VM-002 FR-045: earlier schedule values stay traceable in the project history.
+const SCHEDULE_FIELDS = ['milestone', 'task', 'work_date', 'start_time', 'end_time', 'required_team_size'];
+function scheduleSnapshot(row: { task: string; workDate: Date; startTime: string; endTime: string; requiredTeamSize: number }, milestone: string | null) {
+  return { milestone, task: row.task, work_date: asDate(row.workDate), start_time: row.startTime, end_time: row.endTime, required_team_size: row.requiredTeamSize };
+}
+
 export async function presentSchedule(id: string) {
   const schedule = await prisma.workSchedule.findUnique({
     where: { id },
     include: {
+      milestone: { select: { id: true, name: true } },
       prices: { include: { createdBy: { select: { id: true, name: true } } }, orderBy: { createdAt: 'asc' } },
       files: {
         include: { createdBy: { select: { id: true, name: true } }, updatedBy: { select: { id: true, name: true } } },
@@ -82,6 +109,7 @@ export async function presentSchedule(id: string) {
     id: schedule.id,
     vendor_id: schedule.vendorId,
     project_id: schedule.projectId,
+    milestone: schedule.milestone,
     task: schedule.task,
     work_date: asDate(schedule.workDate),
     start_time: schedule.startTime,
@@ -150,6 +178,7 @@ scheduleRouter.post(
     const problem = timeProblem(body.start_time, body.end_time);
     if (problem) throw new HttpError(400, 'Check the highlighted fields.', { fields: { end_time: problem } });
     await requireLinked(body.vendor_id, req.params.projectId);
+    const milestone = await requireMilestone(body.milestone_id, req.params.projectId);
     const id = randomUUID();
     const conflicts = await conflictsFor({
       id,
@@ -160,18 +189,29 @@ scheduleRouter.post(
       end: body.end_time,
       archived: false,
     });
-    await prisma.workSchedule.create({
-      data: {
-        id,
-        vendorId: body.vendor_id,
-        projectId: req.params.projectId,
-        task: body.task,
-        workDate: dateOnly(body.work_date),
-        startTime: body.start_time,
-        endTime: body.end_time,
-        requiredTeamSize: body.required_team_size,
-        ...stampCreate(req.staff!.id),
-      },
+    const actor = req.staff!.id;
+    await prisma.$transaction(async (tx) => {
+      const created = await tx.workSchedule.create({
+        data: {
+          id,
+          vendorId: body.vendor_id,
+          projectId: req.params.projectId,
+          milestoneId: milestone.id,
+          task: body.task,
+          workDate: dateOnly(body.work_date),
+          startTime: body.start_time,
+          endTime: body.end_time,
+          requiredTeamSize: body.required_team_size,
+          ...stampCreate(actor),
+        },
+        include: { vendor: { select: { id: true, name: true } } },
+      });
+      await recordHistory(tx, {
+        target: { projectId: req.params.projectId },
+        action: 'CREATED',
+        actorId: actor,
+        details: { schedule: { id, name: body.task }, vendor: created.vendor, ...scheduleSnapshot(created, milestone.name) },
+      });
     });
     const schedule = await presentSchedule(id);
     res.status(201).json({ ...schedule, conflicts });
@@ -194,6 +234,7 @@ scheduleRouter.patch(
     const problem = timeProblem(body.start_time, body.end_time);
     if (problem) throw new HttpError(400, 'Check the highlighted fields.', { fields: { end_time: problem } });
     await requireLinked(existing.vendorId, existing.projectId);
+    const milestone = await requireMilestone(body.milestone_id, existing.projectId);
     const conflicts = await conflictsFor({
       id: existing.id,
       vendorId: existing.vendorId,
@@ -203,16 +244,25 @@ scheduleRouter.patch(
       end: body.end_time,
       archived: false,
     });
-    await prisma.workSchedule.update({
-      where: { id: existing.id },
-      data: {
-        task: body.task,
-        workDate: dateOnly(body.work_date),
-        startTime: body.start_time,
-        endTime: body.end_time,
-        requiredTeamSize: body.required_team_size,
-        ...stampUpdate(req.staff!.id),
-      },
+    const actor = req.staff!.id;
+    await prisma.$transaction(async (tx) => {
+      const before = await tx.workSchedule.findUniqueOrThrow({ where: { id: existing.id }, include: { milestone: { select: { name: true } } } });
+      const updated = await tx.workSchedule.update({
+        where: { id: existing.id },
+        data: {
+          milestoneId: milestone.id,
+          task: body.task,
+          workDate: dateOnly(body.work_date),
+          startTime: body.start_time,
+          endTime: body.end_time,
+          requiredTeamSize: body.required_team_size,
+          ...stampUpdate(actor),
+        },
+      });
+      const changes = diffFields(scheduleSnapshot(before, before.milestone?.name ?? null), scheduleSnapshot(updated, milestone.name), SCHEDULE_FIELDS);
+      if (Object.keys(changes).length > 0) {
+        await recordHistory(tx, { target: { projectId: existing.projectId }, action: 'EDITED', actorId: actor, changes, details: { schedule: { id: existing.id, name: updated.task } } });
+      }
     });
     res.json({ ...(await presentSchedule(existing.id)), conflicts });
   }),
@@ -221,8 +271,9 @@ scheduleRouter.patch(
 scheduleRouter.post(
   '/schedules/:id/archive',
   asyncRoute(async (req, res) => {
-    const existing = await prisma.workSchedule.findUnique({ where: { id: req.params.id } });
+    const existing = await prisma.workSchedule.findUnique({ where: { id: req.params.id }, include: { project: { select: { archived: true } } } });
     if (!existing) throw new HttpError(404, 'Schedule not found.');
+    if (existing.project.archived) throw projectArchived();
     await prisma.workSchedule.update({
       where: { id: existing.id },
       data: { archived: true, ...stampUpdate(req.staff!.id) },

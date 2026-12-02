@@ -4,7 +4,9 @@ import { ClientFinanceArea } from './client-finance/area';
 import { DocumentsSection } from './documents-section';
 import { HistoryPanel } from './history-panel';
 import { ProjectSections, RemovedSection, Section } from './project-sections';
-import { ProjectTimeline } from './project-timeline';
+import { boardHref, ProjectBoard, type BoardData, type BoardView } from './project-board';
+import { inr } from './client-finance/money';
+import { ProgressCue } from '../ui/progress-cue';
 import { ApiError } from '../api/client';
 import { ArchivedBadge, AssignmentStatusBadge, HealthBadge, ProgressMeter, ProjectStatusBadge } from '../badges';
 import { formatDate, formatDateTime } from '../time';
@@ -42,6 +44,8 @@ interface PastVendorRow {
 interface ScheduleRow {
   id: string;
   vendor_id: string;
+  // VM-002 FR-041: the milestone the work is for; null only on a legacy schedule that could not be matched.
+  milestone?: { id: string; name: string } | null;
   task: string;
   work_date: string;
   start_time: string;
@@ -151,8 +155,9 @@ function SchedulePricing({ scheduleId, version, onChanged }: { scheduleId: strin
   );
 }
 
-export function ScheduleForm({ projectId, vendors, onSaved }: { projectId: string; vendors: VendorOption[]; onSaved: () => void }) {
+export function ScheduleForm({ projectId, vendors, milestones, onSaved }: { projectId: string; vendors: VendorOption[]; milestones: VendorOption[]; onSaved: () => void }) {
   const [vendorId, setVendorId] = useState(vendors[0]?.id ?? '');
+  const [milestoneId, setMilestoneId] = useState(milestones[0]?.id ?? '');
   const [task, setTask] = useState('');
   const [date, setDate] = useState('');
   const [start, setStart] = useState('09:00');
@@ -166,6 +171,7 @@ export function ScheduleForm({ projectId, vendors, onSaved }: { projectId: strin
       method: 'POST',
       body: JSON.stringify({
         vendor_id: vendorId,
+        milestone_id: milestoneId,
         task,
         work_date: date,
         start_time: start,
@@ -184,6 +190,13 @@ export function ScheduleForm({ projectId, vendors, onSaved }: { projectId: strin
         Vendor
         <select value={vendorId} onChange={(event) => setVendorId(event.target.value)}>
           {vendors.map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
+        </select>
+      </label>
+      <label>
+        Milestone
+        <select value={milestoneId} onChange={(event) => setMilestoneId(event.target.value)}>
+          {milestones.length === 0 ? <option value="">Add a milestone on the Board first</option> : null}
+          {milestones.map((milestone) => <option key={milestone.id} value={milestone.id}>{milestone.name}</option>)}
         </select>
       </label>
       <label>Task<input aria-label="Task" value={task} onChange={(event) => setTask(event.target.value)} /></label>
@@ -343,46 +356,88 @@ function EditProjectForm({ project, onSaved }: { project: ProjectDetailData; onS
 }
 
 // onTitle passes the project's name to the breadcrumbs (Feature 005 FR-038).
-// VM-005-FR-013 (T011): the project's existing areas as labelled tabs under a summary header. The tab is part of the
-// address (`?tab=`), so it survives a reload and can be linked to; a link to a timeline item opens the Timeline tab.
-// VM-002 adds the Board as the first and default tab when it builds it (SET-17).
+// VM-005-FR-013 (T011): the project's areas as labelled tabs under a summary header. The tab is part of the address
+// (`?tab=`), so it survives a reload and can be linked to. VM-002 (FR-018, SET-17, SET-29) adds the Board as the first
+// and default tab; the former Timeline tab is now the Board's List and timeline view with its earlier records, so an
+// old link to the Timeline tab or to a timeline item opens that view.
 const AREAS = [
+  ['board', 'Board'],
   ['overview', 'Overview'],
   ['sections', 'Sections'],
   ['vendors', 'Vendors'],
   ['schedules', 'Schedules'],
   ['finance', 'Client finance'],
   ['documents', 'Documents'],
-  ['timeline', 'Timeline'],
   ['history', 'History'],
 ] as const;
 export type ProjectArea = (typeof AREAS)[number][0];
 
-export function projectArea(tab?: string, itemId?: string): ProjectArea {
-  return AREAS.find(([area]) => area === tab)?.[0] ?? (itemId ? 'timeline' : 'overview');
+export function projectArea(tab?: string, _itemId?: string): ProjectArea {
+  return AREAS.find(([area]) => area === tab)?.[0] ?? 'board';
 }
 
-// The figures that exist today (Feature 004 FR-009a); VM-002 and VM-004 add milestones completed and overdue milestones.
-// The side card of screenshot 123028, with the approved project figures as label and value rows (FR-013, SET-26).
-function ProjectSummary({ project }: { project: ProjectDetailData }) {
-  const overdue = project.overdue_count ?? 0;
+type FinanceSummary = { summary: { approved_amount: string | null; verified_receipts: string; outstanding: string | null; overpaid: string | null } };
+
+// VM-002 (SET-30, approved mock-ups A to G): the project side column. Progress and counts are derived from tasks
+// (FR-030, SET-18); "All tasks done" changes no status (VM-005-FR-028). Client finance shows VM-006's own figures.
+function ProjectSide({ project, board }: { project: ProjectDetailData; board: BoardData | null }) {
+  const [finance, setFinance] = useState<FinanceSummary['summary'] | null>(null);
+  useEffect(() => {
+    api<FinanceSummary>(`/api/projects/${project.id}/client-finance`).then((body) => setFinance(body.summary)).catch(() => setFinance(null));
+  }, [project.id]);
+  const statusWords: Record<string, string> = { NOT_STARTED: 'Not Started', IN_PROGRESS: 'In Progress', DONE: 'Done' };
   return (
-    <aside className="card project-side">
-      <h2>Project summary</h2>
-      <dl className="project-summary" aria-label="Project summary">
-        {project.progress ? <div className="kv"><dt>Progress</dt><dd><ProgressMeter progress={project.progress} /></dd></div> : null}
-        {project.health ? <div className="kv"><dt>Health</dt><dd><HealthBadge health={project.health} /></dd></div> : null}
-        <div className="kv"><dt>Overdue</dt><dd>{overdue > 0 ? `${overdue} overdue ${overdue === 1 ? 'item' : 'items'}` : 'No overdue items'}</dd></div>
-        <div className="kv"><dt>Start date</dt><dd>{project.start_date ? formatDate(project.start_date) : <NotSet />}</dd></div>
-        <div className="kv"><dt>Expected completion</dt><dd>{project.expected_completion_date ? formatDate(project.expected_completion_date) : <NotSet />}</dd></div>
-      </dl>
+    <aside className="project-side" aria-label="Project summary">
+      <section className="card side-card" aria-labelledby="side-progress-heading">
+        <div className="side-progress-head">
+          <h2 id="side-progress-heading">Project progress</h2>
+          {board ? <strong className="side-percent">{board.progress.percent}%</strong> : null}
+        </div>
+        {board ? (
+          board.progress.total > 0 ? <ProgressCue done={board.progress.done} total={board.progress.total} /> : <p className="muted">No tasks yet</p>
+        ) : <Skeleton label="Loading progress" rows={1} />}
+        {board ? <p className="meta">{board.summary.milestones_completed} of {board.summary.milestones_total} milestones completed</p> : null}
+      </section>
+      <section className="card side-card" aria-labelledby="side-glance-heading">
+        <h2 id="side-glance-heading">At a glance</h2>
+        <dl className="project-summary">
+          <div className="kv"><dt>Completion</dt><dd>{project.expected_completion_date ? formatDate(project.expected_completion_date) : <NotSet />}</dd></div>
+          <div className="kv"><dt>Overdue milestones</dt><dd>{board ? board.summary.overdue_milestones : '…'}</dd></div>
+          <div className="kv"><dt>Total tasks</dt><dd>{board ? board.summary.tasks_total : '…'}</dd></div>
+          <div className="kv"><dt>Completed tasks</dt><dd>{board ? board.summary.tasks_done : '…'}</dd></div>
+        </dl>
+      </section>
+      <section className="card side-card" aria-labelledby="side-finance-heading">
+        <h2 id="side-finance-heading">Client finance</h2>
+        <dl className="project-summary">
+          <div className="kv"><dt>Approved amount</dt><dd>{finance?.approved_amount ? inr(finance.approved_amount) : <NotSet />}</dd></div>
+          <div className="kv"><dt>Received, verified</dt><dd>{finance ? inr(finance.verified_receipts) : '…'}</dd></div>
+          <div className="kv"><dt>{finance?.overpaid ? 'Overpaid' : 'Outstanding'}</dt><dd>{finance?.overpaid ? inr(finance.overpaid) : finance?.outstanding ? inr(finance.outstanding) : <NotSet />}</dd></div>
+        </dl>
+        <a className="button secondary" href={`#/projects/${project.id}?tab=finance`}>Open finance</a>
+      </section>
+      <section className="card side-card" aria-labelledby="side-recent-heading">
+        <h2 id="side-recent-heading">Recent changes</h2>
+        {board && board.recent_changes.length > 0 ? (
+          <ul className="records record-rows">
+            {board.recent_changes.map((change) => (
+              <li key={change.id}>{change.created_by.name} moved “{change.task.name}” to {statusWords[change.new_status]} · {formatDateTime(change.created_at)}</li>
+            ))}
+          </ul>
+        ) : <p className="empty">{board ? 'No task has moved yet.' : 'Loading'}</p>}
+      </section>
     </aside>
   );
 }
 
-export function ProjectDetail({ id, itemId, tab, onTitle }: { id: string; itemId?: string; tab?: string; onTitle?: (name: string) => void }) {
+export function ProjectDetail({ id, itemId, tab, view, milestoneId, taskId, onTitle }: { id: string; itemId?: string; tab?: string; view?: string; milestoneId?: string; taskId?: string; onTitle?: (name: string) => void }) {
   const area = projectArea(tab, itemId);
+  // An old Timeline link, or a link to a timeline item, opens the List and timeline view with its earlier records.
+  const legacyLink = tab === 'timeline' || Boolean(itemId);
+  const boardView: BoardView = view === 'list' || legacyLink ? 'list' : 'board';
   const [project, setProject] = useState<ProjectDetailData | null>(null);
+  const [board, setBoard] = useState<BoardData | null>(null);
+  const [boardError, setBoardError] = useState('');
   const [vendors, setVendors] = useState<VendorOption[]>([]);
   const [vendorId, setVendorId] = useState('');
   const [role, setRole] = useState('');
@@ -393,7 +448,17 @@ export function ProjectDetail({ id, itemId, tab, onTitle }: { id: string; itemId
   const [version, setVersion] = useState(0);
   const [error, setError] = useState('');
 
+  function loadBoard() {
+    api<BoardData>(`/api/projects/${id}/board`).then((row) => {
+      // A board answer without its figures is a failed load of that part only (VM-005 partial failure).
+      if (!row || !row.progress || !Array.isArray(row.milestones)) throw new Error('The board could not be loaded.');
+      setBoard(row);
+      setBoardError('');
+    }).catch((caught: Error) => setBoardError(caught.message));
+  }
+
   function load() {
+    loadBoard();
     api<ProjectDetailData>(`/api/projects/${id}`).then((row) => {
       setProject(row);
       onTitle?.(row.name);
@@ -460,10 +525,20 @@ export function ProjectDetail({ id, itemId, tab, onTitle }: { id: string; itemId
         <div className="page-title">
           <h1>{project.name}</h1>
           {/* Screenshot 123028: one line of facts under the title. */}
-          <p className="page-subtitle">{[project.client_name, project.site_location, project.expected_completion_date ? `Expected completion ${formatDate(project.expected_completion_date)}` : null].filter(Boolean).join(' · ') || 'No client, site or completion date yet'}</p>
+          <p className="page-subtitle">{[
+            project.client_name,
+            project.site_location,
+            project.expected_completion_date ? `Completion ${formatDate(project.expected_completion_date)}` : null,
+            // VM-002 (approved mock-ups): derived progress facts from the board (FR-030, FR-033).
+            board && board.progress.total > 0 ? `${board.progress.percent}% done` : null,
+            board && board.summary.milestones_total > 0 ? `${board.summary.milestones_completed} of ${board.summary.milestones_total} milestones completed` : null,
+            board && board.summary.overdue_milestones > 0 ? `${board.summary.overdue_milestones} overdue` : null,
+          ].filter(Boolean).join(' · ') || 'No client, site or completion date yet'}</p>
         </div>
         <div className="page-actions">
           <ProjectStatusBadge status={project.status} />
+          {/* The project's health (VM-004), shown beside its status as in the approved mock-ups (SET-29). */}
+          {project.health ? <HealthBadge health={project.health} /> : null}
           {project.archived ? <ArchivedBadge /> : null}
           <button type="button" className={project.archived ? 'secondary' : 'danger'} onClick={() => (project.archived ? setArchived(false) : setConfirmArchive(true))}>
             {project.archived ? 'Restore project' : 'Archive project'}
@@ -474,7 +549,7 @@ export function ProjectDetail({ id, itemId, tab, onTitle }: { id: string; itemId
       <ConfirmDialog
         open={confirmArchive}
         title={`Archive ${project.name}?`}
-        message="It will be hidden from active lists. Nothing is deleted: its sections, vendors, timeline, documents and history stay, and it can be restored at any time."
+        message="It will be hidden from active lists. Nothing is deleted: its sections, vendors, milestones and tasks, documents and history stay, and it can be restored at any time."
         confirmLabel="Archive project"
         danger
         onCancel={() => setConfirmArchive(false)}
@@ -491,6 +566,22 @@ export function ProjectDetail({ id, itemId, tab, onTitle }: { id: string; itemId
       </nav>
       <div className="project-body">
       <div className="project-main">
+
+      {area === 'board' ? (
+        board ? (
+          <ProjectBoard
+            projectId={id}
+            board={board}
+            linked={project.links.map((link) => ({ id: link.vendor_id, name: link.vendor_name, archived: link.vendor_archived }))}
+            view={boardView}
+            milestoneId={milestoneId}
+            taskId={taskId}
+            earlierOpen={legacyLink}
+            highlightItemId={itemId}
+            onChanged={load}
+          />
+        ) : boardError ? <LoadFailure message={boardError} onRetry={loadBoard} /> : <Skeleton label="Loading board" rows={6} />
+      ) : null}
 
       {area === 'overview' ? (
         <>
@@ -542,7 +633,7 @@ export function ProjectDetail({ id, itemId, tab, onTitle }: { id: string; itemId
           open={removingLink !== null}
           title={`Remove ${removingLink?.vendor_name ?? ''} from ${project.name}?`}
           // VM-005-FR-020: the removal's actual consequence today (links route); VM-004 restates it for milestones.
-          message={`${removingLink?.vendor_name ?? ''} will be taken off this project and off every section of it. Its schedules on this project are archived and it stops being responsible for its timeline items. Nothing is deleted: the assignment is kept under Past vendors with its history.`}
+          message={`${removingLink?.vendor_name ?? ''} will be taken off this project and off every section of it. Its schedules on this project are archived and it stops being responsible for its milestones (other vendors stay). Nothing is deleted: the assignment is kept under Past vendors with its history.`}
           confirmLabel="Remove from project"
           danger
           onCancel={() => setRemovingLink(null)}
@@ -611,6 +702,7 @@ export function ProjectDetail({ id, itemId, tab, onTitle }: { id: string; itemId
                 <div className="schedule-head">
                   <h3>{schedule.task}</h3>
                   {vendorName(schedule.vendor_id) ? <p className="meta">{vendorName(schedule.vendor_id)}</p> : null}
+                  {schedule.milestone ? <p className="meta">Milestone: <a href={boardHref(id, { milestone: schedule.milestone.id })}>{schedule.milestone.name}</a></p> : <p className="meta">No milestone (earlier schedule)</p>}
                 </div>
                 <ul className="schedule-facts" aria-label="When">
                   <li>{formatDate(schedule.work_date)}</li>
@@ -623,7 +715,7 @@ export function ProjectDetail({ id, itemId, tab, onTitle }: { id: string; itemId
             ))}
           </div>
         ) : <p className="empty">No schedules yet.</p>}
-        <ScheduleForm projectId={id} vendors={project.links.map((link) => ({ id: link.vendor_id, name: link.vendor_name }))} onSaved={load} />
+        <ScheduleForm key={board?.milestones.length ?? 0} projectId={id} vendors={project.links.map((link) => ({ id: link.vendor_id, name: link.vendor_name }))} milestones={(board?.milestones ?? []).map((row) => ({ id: row.id, name: row.name }))} onSaved={load} />
         <div className="two-up">
           <form className="card grid" onSubmit={savePrice} aria-label="Fixed price">
             <h3>Fixed price</h3>
@@ -651,14 +743,6 @@ export function ProjectDetail({ id, itemId, tab, onTitle }: { id: string; itemId
       {/* Feature 006 FR-043: the Client finance area replaces the Client advances section in place. */}
       {area === 'finance' ? <ClientFinanceArea projectId={id} version={version} /> : null}
       {area === 'documents' ? <DocumentsSection parent="projects" parentId={id} parentArchived={project.archived} /> : null}
-      {area === 'timeline' ? (
-        <ProjectTimeline
-          projectId={id}
-          linkedVendors={project.links.map((link) => ({ id: link.vendor_id, name: link.vendor_name, archived: link.vendor_archived }))}
-          version={version}
-          itemId={itemId}
-        />
-      ) : null}
       {area === 'history' ? (
         <div className="section">
           <div className="section-heading">
@@ -670,7 +754,7 @@ export function ProjectDetail({ id, itemId, tab, onTitle }: { id: string; itemId
       ) : null}
       {error ? <p className="error form-error" role="alert">{error}</p> : null}
       </div>
-      <ProjectSummary project={project} />
+      <ProjectSide project={project} board={board} />
       </div>
     </section>
   );

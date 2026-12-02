@@ -1,7 +1,20 @@
 import { spawn, execSync } from 'node:child_process';
 import net from 'node:net';
-import { checkMigrateTarget } from './db-target.mjs';
+import fs from 'node:fs';
+import { checkHeldMigrations, checkMigrateTarget } from './db-target.mjs';
 process.loadEnvFile('.env');
+
+// Held migrations stop here, before Docker or Prisma (VM-002; scripts/held-migrations.json).
+try {
+  const { held } = JSON.parse(fs.readFileSync(new URL('./held-migrations.json', import.meta.url), 'utf8'));
+  const names = fs.readdirSync(new URL('../api/prisma/migrations/', import.meta.url), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  checkHeldMigrations(names, held);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 
 // Migrations run only against the local development database; anything else stops here, before Docker or Prisma.
 let target;

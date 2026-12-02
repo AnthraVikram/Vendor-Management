@@ -113,6 +113,10 @@ function App() {
   const projectId = projectPath.startsWith('/projects/') ? projectPath.slice('/projects/'.length) : '';
   const focusItemId = new URLSearchParams(projectQuery).get('item') ?? undefined;
   const projectTab = new URLSearchParams(projectQuery).get('tab') ?? undefined;
+  // VM-002: the Board tab's view (board or list) and the milestone or task it opens.
+  const boardView = new URLSearchParams(projectQuery).get('view') ?? undefined;
+  const boardMilestone = new URLSearchParams(projectQuery).get('milestone') ?? undefined;
+  const boardTask = new URLSearchParams(projectQuery).get('task') ?? undefined;
   const importRunId = new URLSearchParams(projectQuery).get('run') ?? undefined;
   const projectStatus = new URLSearchParams(projectQuery).get('status') ?? undefined;
   const projectProgress = new URLSearchParams(projectQuery).get('progress') ?? undefined;
@@ -178,7 +182,7 @@ function App() {
       {path === '/vendors/import' ? <VendorImport /> : null}
       {projectPath === '/vendor-imports' ? <VendorImports key={importRunId ?? ''} runId={importRunId} /> : null}
       {path === '/dashboard' ? <Dashboard name={me.name} /> : null}
-      {projectPath.startsWith('/projects/') && projectId ? <ProjectDetail key={`${projectId}:${focusItemId ?? ''}`} id={projectId} itemId={focusItemId} tab={projectTab} onTitle={reportTitle} /> : null}
+      {projectPath.startsWith('/projects/') && projectId ? <ProjectDetail key={`${projectId}:${focusItemId ?? ''}`} id={projectId} itemId={focusItemId} tab={projectTab} view={boardView} milestoneId={boardMilestone} taskId={boardTask} onTitle={reportTitle} /> : null}
       {projectPath === '/projects' ? <Projects key={projectQuery} status={projectStatus} progress={projectProgress} add={addOpen} view={listView} openProject={(id) => { window.location.hash = `/projects/${id}`; }} /> : null}
       {projectPath === '/client-advances' ? <ClientAdvances scope={advanceScope} /> : null}
       {path === '/staff' ? <StaffPage currentUserId={me.id} /> : null}

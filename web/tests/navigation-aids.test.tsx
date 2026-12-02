@@ -210,7 +210,8 @@ describe('one date format (US7-5, FR-042)', () => {
 
   it('shows project dates as "1 Nov 2026" and times as "3 Nov 2026, 10:30"', async () => {
     mockApi();
-    const { container, rerender } = render(<ProjectDetail id="p1" />);
+    // VM-002-FR-018: the project opens on the Board, so a test of the Overview opens that tab.
+    const { container, rerender } = render(<ProjectDetail id="p1" tab="overview" />);
     const overview = await screen.findByRole('region', { name: 'Overview' });
     expect(overview).toHaveTextContent('1 Nov 2026');
     expect(overview).toHaveTextContent('20 Dec 2026');

@@ -5,13 +5,20 @@ import { flagsFor, type TimelineFlag } from '../../lib/timeline-flags';
 const author = { select: { id: true, name: true } } as const;
 const vendorSummary = { select: { id: true, name: true, archived: true } } as const;
 
+const named = { select: { id: true, name: true } } as const;
+
 export const itemInclude = {
   responsibleVendor: vendorSummary,
   progressUpdates: { orderBy: { seq: 'desc' }, take: 1 },
+  // VM-002 (SET-28, SET-30): the milestone or task this record became, through its original-record link.
+  milestone: named,
+  task: { select: { id: true, name: true, milestone: named } },
 } satisfies Prisma.TimelineItemInclude;
 
 export const itemDetailInclude = {
   responsibleVendor: vendorSummary,
+  milestone: named,
+  task: { select: { id: true, name: true, milestone: named } },
   progressUpdates: { orderBy: { seq: 'desc' }, include: { createdBy: author } },
   dateChanges: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { createdBy: author } },
   responsibleChanges: {
@@ -69,7 +76,7 @@ export function flagsOf(item: ItemRow, today: string = todayInIndia()): Timeline
   );
 }
 
-export function presentItem(item: ItemRow) {
+export function presentItem(item: ItemRow & Pick<ItemRow, 'milestone' | 'task'>) {
   const state = currentState(item);
   return {
     id: item.id,
@@ -85,7 +92,17 @@ export function presentItem(item: ItemRow) {
     done_on: state.doneOn,
     archived: item.archived,
     flags: flagsOf(item),
+    latest_note: item.progressUpdates[0]?.note ?? null,
+    converted_to: convertedTo(item),
   };
+}
+
+// VM-002: where a legacy record now lives on the board. A vendor-assigned activity became a task inside a new milestone,
+// so the task is named with its milestone; a legacy milestone became a milestone. Archived records were not converted.
+function convertedTo(item: Pick<ItemRow, 'milestone' | 'task'>) {
+  if (item.task) return { kind: 'TASK' as const, task: { id: item.task.id, name: item.task.name }, milestone: item.task.milestone };
+  if (item.milestone) return { kind: 'MILESTONE' as const, task: null, milestone: item.milestone };
+  return null;
 }
 
 export function presentProgressUpdate(row: ProgressRow) {

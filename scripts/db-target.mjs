@@ -57,6 +57,17 @@ export function checkMigrateTarget(url) {
   return target;
 }
 
+// VM-002: migrations held for Product Owner approval (scripts/held-migrations.json) stop `npm run dev` before it migrates,
+// so a restart can never apply them to the development database unapproved. Pure: takes the folder names it is given.
+export function checkHeldMigrations(migrationNames, held) {
+  const present = migrationNames.filter((name) => held.includes(name));
+  if (present.length > 0) {
+    throw new Error(
+      `Refusing to migrate: ${present.join(', ')} ${present.length === 1 ? 'is' : 'are'} held for Product Owner approval before reaching the development database (scripts/held-migrations.json). npm run dev did not start.`,
+    );
+  }
+}
+
 // `npm run seed` seeds the local development database by default. Any other database needs --target naming it
 // exactly (host:port/database), and is still refused if it is a test database.
 export function checkSeedTarget(url, requestedTarget) {

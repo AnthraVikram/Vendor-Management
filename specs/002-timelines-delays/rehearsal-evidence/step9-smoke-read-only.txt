@@ -1,0 +1,17 @@
+Hill Villa: 1/1 tasks (100%), columns NS 1 / IP 0 / C 1, standalone 0, overdue 1
+  - Exterior painting: COMPLETED 1/1, target 2026-10-10, vendors Iyer Painters
+  - Final electrical inspection: NOT_STARTED 0/0, target 2026-10-15, 49 days overdue, vendors Rao Electrical
+  earlier records: 2, all with a board link: true
+Lake House: 1/6 tasks (17%), columns NS 3 / IP 2 / C 0, standalone 3, overdue 4
+  - Kitchen joinery: IN_PROGRESS 0/1, target 2026-11-16, 17 days overdue, vendors Mehta Carpentry
+  - Site measurement sign-off: NOT_STARTED 0/0, target 2026-11-19, 14 days overdue, vendors FIRM_TEAM
+  - Client walkthrough: NOT_STARTED 0/0, target 2026-11-23, 10 days overdue, vendors NONE
+  - Bathroom plumbing: IN_PROGRESS 0/1, target 2026-11-25, 8 days overdue, vendors Patel Plumbing Works
+  - Lighting layout: NOT_STARTED 0/1, target 2026-12-14, vendors Rao Electrical
+  earlier records: 8, all with a board link: true
+Riverside Clinic: 0/1 tasks (0%), columns NS 1 / IP 0 / C 0, standalone 0, overdue 1
+  - Clinic false ceiling: NOT_STARTED 0/1, target 2026-11-29, 4 days overdue, vendors Khan Ceiling Systems
+  earlier records: 1, all with a board link: true
+Studio Fit-out: 0/0 tasks (0%), columns NS 0 / IP 0 / C 0, standalone 0, overdue 0
+  earlier records: 0, all with a board link: true
+Wardrobes schedule: milestone none, prices 1

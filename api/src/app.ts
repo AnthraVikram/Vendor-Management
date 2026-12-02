@@ -14,6 +14,8 @@ import { sectionRouter } from './modules/sections/routes';
 import { scheduleRouter } from './modules/schedules/routes';
 import { fileRouter } from './modules/files/routes';
 import { timelineRouter } from './modules/timeline/routes';
+import { milestoneRouter } from './modules/milestones/routes';
+import { recordRouter } from './modules/milestones/records';
 import { dashboardRouter } from './modules/dashboard/routes';
 import { clientAdvanceRouter } from './modules/client-advances/routes';
 import { vendorImportRouter } from './modules/vendor-imports/routes';
@@ -46,6 +48,8 @@ export function createApp() {
   app.use('/api', sectionRouter);
   app.use('/api', scheduleRouter);
   app.use('/api', fileRouter);
+  app.use('/api', milestoneRouter);
+  app.use('/api', recordRouter);
   app.use('/api', timelineRouter);
   app.use('/api', dashboardRouter);
   app.use('/api', clientAdvanceRouter);

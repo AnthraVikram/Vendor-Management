@@ -6,6 +6,7 @@ import { stampCreate, stampUpdate } from '../../lib/audit';
 import { diffFields, recordHistory } from '../../lib/history';
 import { HttpError } from '../../lib/http';
 import { asyncRoute } from '../async-route';
+import { endVendorOnProject } from '../milestones/responsibility';
 
 const createSchema = z.object({
   vendor_id: z.string().uuid(),
@@ -224,28 +225,9 @@ linkRouter.delete(
           data: { archived: true, updatedById: actor },
         });
       }
-      // Feature 002 FR-005: clear the vendor as responsible party, even on an archived project.
-      const items = await tx.timelineItem.findMany({
-        where: { projectId: existing.projectId, responsibleVendorId: existing.vendorId },
-        select: { id: true },
-      });
-      if (items.length > 0) {
-        await tx.timelineItem.updateMany({
-          where: { id: { in: items.map((row) => row.id) } },
-          data: { responsibleKind: 'NONE', responsibleVendorId: null, updatedById: actor },
-        });
-        await tx.timelineResponsibleChange.createMany({
-          data: items.map((row) => ({
-            timelineItemId: row.id,
-            oldKind: 'VENDOR' as const,
-            oldVendorId: existing.vendorId,
-            newKind: 'NONE' as const,
-            newVendorId: null,
-            cause: 'LINK_REMOVED' as const,
-            ...stampCreate(actor),
-          })),
-        });
-      }
+      // VM-002 FR-007 (T021): end the vendor's milestone responsibility on this project, even when it is archived. Legacy
+      // timeline items are read-only records and are no longer changed (spec section 16.1 item 8).
+      const clearedMilestoneIds = await endVendorOnProject(tx, { vendor: existing.vendor, projectId: existing.projectId, actorId: actor });
       const removed = await tx.vendorProjectLink.update({
         where: { id: existing.id },
         data: { removedAt: new Date(), removedById: actor, ...stampUpdate(actor) },
@@ -261,14 +243,14 @@ linkRouter.delete(
       });
       // Feature 005 FR-015b: leaving the project ends the vendor's sections on it, and only on it.
       const endedSections = await endSectionAssignments(tx, { vendorId: existing.vendorId, section: { projectId: existing.projectId } }, actor);
-      return { removed, archivedIds: schedules.map((row) => row.id), clearedItemIds: items.map((row) => row.id), endedSections };
+      return { removed, archivedIds: schedules.map((row) => row.id), clearedMilestoneIds, endedSections };
     });
     res.json({
       id: result.removed.id,
       vendor_id: result.removed.vendorId,
       project_id: result.removed.projectId,
       archived_schedule_ids: result.archivedIds,
-      cleared_timeline_item_ids: result.clearedItemIds,
+      cleared_milestone_ids: result.clearedMilestoneIds,
       removed_at: result.removed.removedAt!.toISOString(),
       removed_by: result.removed.removedBy,
       ended_section_assignments: result.endedSections,

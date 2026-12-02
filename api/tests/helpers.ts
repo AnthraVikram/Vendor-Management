@@ -57,6 +57,14 @@ export async function resetDatabase(client: PrismaClient = prisma): Promise<void
   await client.coordinationIssueVendor.deleteMany();
   await client.coordinationIssue.deleteMany();
   await client.delay.deleteMany();
+  // VM-002: status history and flags first; schedules keep pointing at milestones, so that link is cleared before them.
+  await client.taskStatusChange.deleteMany();
+  await client.milestoneStatusChange.deleteMany();
+  await client.legacyReconciliationFlag.deleteMany();
+  await client.workSchedule.updateMany({ data: { milestoneId: null } });
+  await client.task.deleteMany();
+  await client.milestoneVendor.deleteMany();
+  await client.milestone.deleteMany();
   await client.timelineProgressUpdate.deleteMany();
   await client.timelineResponsibleChange.deleteMany();
   await client.timelineDateChange.deleteMany();
@@ -171,6 +179,11 @@ export async function linkVendor(actorId: string, vendorId: string, projectId: s
   return prisma.vendorProjectLink.create({
     data: { vendorId, projectId, createdById: actorId, updatedById: actorId },
   });
+}
+
+// VM-002: a milestone for tests that schedule work (FR-039); the milestone routes are tested in milestones.test.ts.
+export async function createMilestone(actorId: string, projectId: string, name = 'Site work') {
+  return prisma.milestone.create({ data: { projectId, name, createdById: actorId, updatedById: actorId } });
 }
 
 export async function createTimelineItem(
