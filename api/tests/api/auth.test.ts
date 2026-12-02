@@ -13,30 +13,15 @@ describe('auth and staff', () => {
     const adminSession = await signIn('admin@example.com');
     expect(adminSession.response.status).toBe(200);
 
-    const created = await adminSession.client.post('/api/staff').send({
-      name: 'Office User',
-      email: 'office@example.com',
-      role: 'OFFICE_TEAM',
-      password: 'password1',
-    });
-    expect(created.status).toBe(201);
+    // VM-001 supersedes direct account creation (SET-21): staff join by invitation (invitations.test.ts), so these
+    // accounts are created directly in the database as invited, activated staff.
+    const created = { body: await createUser({ email: 'office@example.com', role: 'OFFICE_TEAM', name: 'Office User', actorId: admin.id }) };
     const office = await signIn('office@example.com');
     expect(office.response.status).toBe(200);
 
-    const accountant = await adminSession.client.post('/api/staff').send({
-      name: 'Accounts',
-      email: 'accountant@example.com',
-      role: 'ACCOUNTANT',
-      password: 'password1',
-    });
-    expect(accountant.status).toBe(201);
+    await createUser({ email: 'accountant@example.com', role: 'ACCOUNTANT', name: 'Accounts', actorId: admin.id });
 
-    expect((await office.client.post('/api/staff').send({
-      name: 'Nope',
-      email: 'nope@example.com',
-      role: 'OFFICE_TEAM',
-      password: 'password1',
-    })).status).toBe(403);
+    expect((await office.client.post('/api/staff/invitations').send({ contact_kind: 'EMAIL', contact: 'nope@example.com', role: 'OFFICE_TEAM' })).status).toBe(403);
     const accountantSession = await signIn('accountant@example.com');
     expect((await accountantSession.client.patch(`/api/staff/${created.body.id}`).send({ role: 'ADMINISTRATOR' })).status).toBe(403);
 
@@ -139,14 +124,16 @@ describe('auth and staff', () => {
     expect((await adminSession.client.get('/api/auth/me')).status).toBe(200);
   });
 
-  it('keeps other sessions open when a person changes their own password', async () => {
+  // Superseded by VM-001-FR-018: the session used for the change stays; every other session ends.
+  it('keeps this session and ends every other one when a person changes their own password', async () => {
     await createUser({ email: 'office@example.com', role: 'OFFICE_TEAM' });
     const first = await signIn('office@example.com');
     const second = await signIn('office@example.com');
 
     const changed = await first.client.post('/api/auth/password').send({ current_password: 'password1', new_password: 'password6' });
     expect(changed.status).toBe(200);
-    expect((await second.client.get('/api/auth/me')).status).toBe(200);
+    expect((await first.client.get('/api/auth/me')).status).toBe(200);
+    expect((await second.client.get('/api/auth/me')).status).toBe(401);
   });
 
   it('refuses staff management by non-administrators', async () => {
@@ -183,23 +170,20 @@ describe('auth and staff', () => {
     expect(await prisma.staffUser.count()).toBe(1);
   });
 
-  it('refuses a duplicate email, including one held by a revoked account', async () => {
+  // Superseded by VM-001 SET-21 and PO-8: the duplicate check moves from direct creation to invitations.
+  it('refuses to invite an email held by another account, including a revoked one', async () => {
     const admin = await createUser({ email: 'admin@example.com' });
     await createUser({ email: 'office@example.com', role: 'OFFICE_TEAM', actorId: admin.id });
     await createUser({ email: 'former@example.com', role: 'OFFICE_TEAM', revoked: true, actorId: admin.id });
     const adminSession = await signIn('admin@example.com');
 
     for (const email of ['office@example.com', 'former@example.com']) {
-      const duplicate = await adminSession.client.post('/api/staff').send({
-        name: 'Duplicate',
-        email,
-        role: 'ACCOUNTANT',
-        password: 'password1',
-      });
+      const duplicate = await adminSession.client.post('/api/staff/invitations').send({ contact_kind: 'EMAIL', contact: email, role: 'ACCOUNTANT' });
       expect(duplicate.status).toBe(409);
-      expect(duplicate.body.code).toBe('EMAIL_IN_USE');
+      expect(duplicate.body.code).toBe('CONTACT_IN_USE');
     }
     expect(await prisma.staffUser.count()).toBe(3);
+    expect(await prisma.staffInvitation.count()).toBe(0);
   });
 
   it('reports a second revocation as already revoked', async () => {
@@ -241,7 +225,10 @@ describe('GET /api/auth/me account information', () => {
     await prisma.staffUser.update({ where: { id: admin.id }, data: { createdAt: created } });
     const { client } = await signIn('admin@example.com');
     const me = (await client.get('/api/auth/me')).body;
-    expect(Object.keys(me).sort()).toEqual(['created_at', 'email', 'id', 'name', 'role']);
+    // VM-001 adds verified contacts, the picture and the gate mode (contracts/http-api.md, GET /auth/me); the original
+    // fields are unchanged.
+    expect(Object.keys(me).sort()).toEqual(['contact_review_required', 'contacts', 'created_at', 'email', 'id', 'mode', 'name', 'picture_url', 'role']);
+    expect(me).toMatchObject({ mode: 'ACTIVE', picture_url: null, contacts: { email: 'admin@example.com', email_verified: true, phone: null, phone_verified: false } });
     expect(me).toMatchObject({ id: admin.id, name: 'Asha Admin', email: 'admin@example.com', role: 'ADMINISTRATOR', created_at: created.toISOString() });
   });
 

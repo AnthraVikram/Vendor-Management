@@ -16,6 +16,7 @@ import {
   signIn,
 } from '../helpers';
 import { csvBuffer, pdfBuffer, TEMPLATE_HEADINGS, vendorRow } from '../fixtures/files';
+import { historyAuthor, recordEmergencyHistory, recordHistory } from '../../src/lib/history';
 
 type Session = Awaited<ReturnType<typeof signIn>>;
 type Entry = { action: string; changes: Record<string, { from: unknown; to: unknown }>; details: Record<string, unknown>; created_at: string; created_by: { id: string; name: string } };
@@ -257,5 +258,112 @@ describe('assignment history (US4, FR-013d)', () => {
     expect((await history(asAdmin, { client_quotation_id: missing })).status).toBe(404);
     expect((await history(asAdmin, { client_purchase_order_id: missing })).status).toBe(404);
     expect((await history(asAdmin, { client_quotation_id: quotation.id, client_purchase_order_id: po.id })).status).toBe(400);
+  });
+});
+
+// VM-001 T010: staff accounts as a history target, and the system actor for the two emergency events only
+// (FR-041, FR-064, FR-068; DEC-20, DEC-27, SET-20; constitution III).
+describe('staff history and the emergency system actor (VM-001 T010)', () => {
+  beforeEach(async () => {
+    await resetDatabase();
+  });
+
+  async function staffPair() {
+    const admin = await createUser({ email: 'admin@example.com', name: 'Asha Admin' });
+    const office = await createUser({ email: 'office@example.com', role: 'OFFICE_TEAM', name: 'Omar Office', actorId: admin.id });
+    return { admin, office };
+  }
+
+  it('records a staff event against the staff account, attributed to the staff member who acted', async () => {
+    const { admin, office } = await staffPair();
+    await prisma.$transaction((tx) => recordHistory(tx, { target: { staffUserId: office.id }, action: 'ROLE_CHANGED', actorId: admin.id, changes: { role: { from: 'OFFICE_TEAM', to: 'ACCOUNTANT' } } }));
+    const [entry] = await prisma.historyEntry.findMany({ where: { staffUserId: office.id } });
+    expect(entry).toMatchObject({ action: 'ROLE_CHANGED', staffUserId: office.id, createdById: admin.id, updatedById: admin.id, systemActor: null });
+  });
+
+  it('records an emergency event under ICON Emergency Recovery, with the custodian and reason and no staff author', async () => {
+    const { admin } = await staffPair();
+    for (const action of ['EMERGENCY_PASSWORD_RESET', 'EMERGENCY_CONTACT_CORRECTION'] as const) {
+      await prisma.$transaction((tx) => recordEmergencyHistory(tx, { staffUserId: admin.id, action, authorisedBy: 'Recovery Custodian (Director)', reason: 'Lost access to registered email' }));
+    }
+    const entries = await prisma.historyEntry.findMany({ where: { staffUserId: admin.id }, include: { createdBy: true }, orderBy: { action: 'asc' } });
+    expect(entries.map((entry) => entry.action).sort()).toEqual(['EMERGENCY_CONTACT_CORRECTION', 'EMERGENCY_PASSWORD_RESET']);
+    for (const entry of entries) {
+      expect(entry).toMatchObject({ systemActor: 'ICON_EMERGENCY_RECOVERY', createdById: null, updatedById: null });
+      expect(entry.details).toEqual({ authorised_by: 'Recovery Custodian (Director)', reason: 'Lost access to registered email' });
+      expect(historyAuthor(entry)).toEqual({ id: null, name: 'ICON Emergency Recovery' });
+    }
+  });
+
+  it('shows a staff author as that person', async () => {
+    const { admin } = await staffPair();
+    expect(historyAuthor({ createdBy: { id: admin.id, name: 'Asha Admin' }, systemActor: null })).toEqual({ id: admin.id, name: 'Asha Admin' });
+  });
+
+  it('refuses passwords, codes and identity documents in staff and emergency history details', async () => {
+    const { admin, office } = await staffPair();
+    for (const details of [{ password: 'x' }, { new_password: 'x' }, { password_hash: 'x' }, { otp: '123456' }, { code: '123456' }, { nested: { temporary_password: 'x' } }, { identity_document: 'scan' }]) {
+      await expect(prisma.$transaction((tx) => recordHistory(tx, { target: { staffUserId: office.id }, action: 'PASSWORD_RESET', actorId: admin.id, details }))).rejects.toThrow(/secret/i);
+    }
+    expect(await prisma.historyEntry.count({ where: { staffUserId: office.id } })).toBe(0);
+  });
+
+  it('is enforced by the database: the system actor only on the two emergency events, never with staff columns, and exactly one target', async () => {
+    const { admin, office } = await staffPair();
+    const insert = (columns: string, values: string) => prisma.$executeRawUnsafe(`INSERT INTO history_entries (id, ${columns}, updated_at) VALUES (gen_random_uuid(), ${values}, now())`);
+    await expect(insert('staff_user_id, action, system_actor', `'${admin.id}', 'ROLE_CHANGED', 'ICON_EMERGENCY_RECOVERY'`)).rejects.toThrow(/history_entries_system_actor_ck/);
+    await expect(insert('staff_user_id, action, system_actor, created_by, updated_by', `'${admin.id}', 'EMERGENCY_PASSWORD_RESET', 'ICON_EMERGENCY_RECOVERY', '${office.id}', '${office.id}'`)).rejects.toThrow(/history_entries_actor_ck/);
+    await expect(insert('staff_user_id, action', `'${admin.id}', 'ROLE_CHANGED'`)).rejects.toThrow(/history_entries_actor_ck/);
+    const project = await createProject(admin.id, 'Lake House');
+    await expect(insert('staff_user_id, project_id, action, created_by, updated_by', `'${admin.id}', '${project.id}', 'EDITED', '${admin.id}', '${admin.id}'`)).rejects.toThrow(/history_entries_target_ck/);
+    await expect(insert('action, created_by, updated_by', `'EDITED', '${admin.id}', '${admin.id}'`)).rejects.toThrow(/history_entries_target_ck/);
+    // T048: an invitation is one more possible target, still exactly one per entry.
+    const invitation = await prisma.staffInvitation.create({ data: { contactKind: 'EMAIL', contactValue: 'nina@example.com', role: 'OFFICE_TEAM', expiresAt: new Date(Date.now() + 86_400_000), createdById: admin.id, updatedById: admin.id } });
+    await expect(insert('staff_invitation_id, staff_user_id, action, created_by, updated_by', `'${invitation.id}', '${admin.id}', 'INVITED', '${admin.id}', '${admin.id}'`)).rejects.toThrow(/history_entries_target_ck/);
+    await expect(insert('staff_invitation_id, action, created_by, updated_by', `'${invitation.id}', 'INVITED', '${admin.id}', '${admin.id}'`)).resolves.toBe(1);
+    await expect(insert('staff_user_id, action, system_actor', `'${admin.id}', 'EMERGENCY_CONTACT_CORRECTION', 'ICON_EMERGENCY_RECOVERY'`)).resolves.toBe(1);
+  });
+});
+
+// VM-001 T046 (approved 2026-12-02; FR-041, FR-067): staff-account and invitation history are readable by
+// Administrators only. Vendor and project history keep their existing permissions.
+describe('reading staff and invitation history (VM-001 T046)', () => {
+  beforeEach(async () => {
+    await resetDatabase();
+  });
+
+  it('shows an Administrator a staff account\'s history and an invitation\'s history, with the emergency system actor named', async () => {
+    const admin = await createUser({ email: 'admin@example.com', name: 'Asha Admin' });
+    const office = await createUser({ email: 'office@example.com', role: 'OFFICE_TEAM', name: 'Omar Office', actorId: admin.id });
+    const asAdmin = await signIn('admin@example.com');
+    await asAdmin.client.patch(`/api/staff/${office.id}`).send({ role: 'ACCOUNTANT' });
+    await prisma.$transaction((tx) => recordEmergencyHistory(tx, { staffUserId: admin.id, action: 'EMERGENCY_PASSWORD_RESET', authorisedBy: 'Custodian', reason: 'Lost access' }));
+    const invitation = (await asAdmin.client.post('/api/staff/invitations').send({ contact_kind: 'EMAIL', contact: 'nina@example.com', role: 'OFFICE_TEAM' })).body;
+
+    const officeHistory = await entries(asAdmin, { staff_user_id: office.id });
+    expect(officeHistory.map((entry) => [entry.action, entry.created_by])).toEqual([['ROLE_CHANGED', { id: admin.id, name: 'Asha Admin' }]]);
+    const adminHistory = await entries(asAdmin, { staff_user_id: admin.id });
+    expect(adminHistory.map((entry) => [entry.action, entry.created_by])).toEqual([['EMERGENCY_PASSWORD_RESET', { id: null, name: 'ICON Emergency Recovery' }]]);
+    const invitationHistory = await entries(asAdmin, { staff_invitation_id: invitation.id });
+    expect(invitationHistory.map((entry) => entry.action)).toEqual(['INVITED']);
+    expect((await history(asAdmin, { staff_user_id: '00000000-0000-0000-0000-000000000000' })).status).toBe(404);
+  });
+
+  it('refuses staff and invitation history to Office Team and Accountants, and keeps their vendor and project history', async () => {
+    const admin = await createUser({ email: 'admin@example.com' });
+    const asAdmin = await signIn('admin@example.com');
+    const invitation = (await asAdmin.client.post('/api/staff/invitations').send({ contact_kind: 'EMAIL', contact: 'nina@example.com', role: 'OFFICE_TEAM' })).body;
+    const { id: categoryId } = await createCategory(admin.id, 'Tiles');
+    const vendor = (await asAdmin.client.post('/api/vendors').send({ name: 'Mehta', phone: '9000000971', category_ids: [categoryId] })).body;
+    const project = (await asAdmin.client.post('/api/projects').send({ name: 'Lake House', status: 'ACTIVE' })).body;
+    for (const role of ['OFFICE_TEAM', 'ACCOUNTANT'] as const) {
+      const email = `${role.toLowerCase()}@example.com`;
+      await createUser({ email, role, actorId: admin.id });
+      const session = await signIn(email);
+      expect((await history(session, { staff_user_id: admin.id })).status).toBe(403);
+      expect((await history(session, { staff_invitation_id: invitation.id })).status).toBe(403);
+      expect((await history(session, { vendor_id: vendor.id })).status).toBe(200);
+      expect((await history(session, { project_id: project.id })).status).toBe(200);
+    }
   });
 });

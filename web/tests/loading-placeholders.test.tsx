@@ -54,10 +54,11 @@ describe('loading placeholders (FR-039)', () => {
   it('the staff page shows placeholder rows, not "0 active", until the accounts arrive', async () => {
     let release = () => undefined as void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
-    const person = { id: 'u1', name: 'Asha Admin', email: 'admin@example.com', role: 'ADMINISTRATOR', revoked: false };
+    // VM-001-FR-036: the list carries accounts and invitations with their statuses.
+    const person = { id: 'u1', name: 'Asha Admin', email: 'admin@example.com', email_verified: true, phone: null, phone_verified: false, role: 'ADMINISTRATOR', revoked: false, status: 'ACTIVE', marks: [], has_picture: false };
     vi.stubGlobal('fetch', vi.fn(async () => {
       await gate;
-      return json(200, [person]);
+      return json(200, { accounts: [person], invitations: [], needs_attention: [] });
     }));
     render(<StaffPage currentUserId="u1" />);
     expect(screen.getByLabelText('Loading staff')).toHaveAttribute('aria-busy', 'true');

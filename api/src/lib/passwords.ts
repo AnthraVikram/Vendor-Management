@@ -1,7 +1,12 @@
+import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { HttpError } from './http';
 
 const ROUNDS = process.env.NODE_ENV === 'test' ? 4 : 10;
+
+// VM-001-FR-015 (research R-03): an unknown identifier is compared against this hash, made once at start-up with the
+// same cost as a real password hash, so sign-in takes as long whether or not the account exists.
+export const UNKNOWN_ACCOUNT_HASH = bcrypt.hashSync(randomBytes(24).toString('hex'), ROUNDS);
 
 export function passwordProblem(password: string): string | null {
   if (password.length < 8) return 'Password must be at least 8 characters.';

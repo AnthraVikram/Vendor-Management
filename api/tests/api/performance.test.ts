@@ -169,3 +169,48 @@ describe('client finance at NFR-001 volume', () => {
     for (let run = 0; run < RUNS; run += 1) expect(finance[run] + page[run]).toBeLessThan(2000);
   }, 120_000);
 });
+
+// VM-001 T038 (FR-059, SC-010; verification.md note G2): the directory first page at 1,000 vendors and 200 projects.
+// FR-059 sets the decision line at 2 seconds: above it, paging moves into the database (SET-10). The assertion here is
+// deliberately looser, so slower CI hardware does not fail it; the measured times are printed and recorded.
+describe('directory first page at 1,000 vendors and 200 projects (VM-001 FR-059)', () => {
+  const CI_LIMIT_MS = 4000;
+  let agent: Agent;
+
+  beforeAll(async () => {
+    await resetDatabase();
+    const admin = await createUser({ email: 'admin@example.com', name: 'Asha Admin' });
+    agent = (await signIn('admin@example.com')).client;
+    const stamp = { createdById: admin.id, updatedById: admin.id };
+    const today = todayInIndia();
+    const vendorIds = Array.from({ length: 1000 }, () => randomUUID());
+    await prisma.vendor.createMany({
+      data: vendorIds.map((id, index) => ({ id, name: `Vendor ${String(index).padStart(4, '0')}`, phone: `96${String(index).padStart(8, '0')}`, gstRegistered: false, archived: index % 25 === 0, ...stamp })),
+    });
+    const projectIds = Array.from({ length: 200 }, () => randomUUID());
+    await prisma.project.createMany({
+      data: projectIds.map((id, index) => ({ id, name: `Project ${String(index).padStart(3, '0')}`, status: 'ACTIVE' as const, clientName: `Client ${index}`, expectedCompletionDate: toDateColumn(addDays(today, 30 + (index % 60))), ...stamp })),
+    });
+    await prisma.vendorProjectLink.createMany({ data: projectIds.flatMap((projectId, p) => [0, 1, 2, 3].map((slot) => ({ projectId, vendorId: vendorIds[(p * 4 + slot) % 1000], ...stamp }))) });
+    await prisma.timelineItem.createMany({
+      data: projectIds.flatMap((projectId) =>
+        Array.from({ length: 8 }, (_, slot) => ({ id: randomUUID(), projectId, name: `Item ${slot}`, itemType: 'ACTIVITY' as const, deadline: toDateColumn(addDays(today, slot * 5 - 10)), responsibleKind: 'NONE' as const, ...stamp })),
+      ),
+    });
+  }, 300000);
+
+  it.each(['/api/vendors', '/api/projects'])('answers %s for the first page of 50', async (path) => {
+    await agent.get(path).query({ limit: 50 });
+    const times: number[] = [];
+    for (let run = 0; run < 5; run += 1) {
+      const start = performance.now();
+      const response = await agent.get(path).query({ limit: 50 });
+      times.push(performance.now() - start);
+      expect(response.status).toBe(200);
+      expect(response.body).toHaveLength(50);
+    }
+    const sorted = [...times].sort((a, b) => a - b);
+    console.info(`FR-059 measurement ${path}: median ${sorted[2].toFixed(0)} ms, slowest ${sorted[4].toFixed(0)} ms (decision line 2000 ms)`);
+    expect(sorted[4]).toBeLessThan(CI_LIMIT_MS);
+  }, 120000);
+});

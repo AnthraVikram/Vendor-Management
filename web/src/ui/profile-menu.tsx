@@ -1,6 +1,7 @@
 import { FormEvent, KeyboardEvent, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { formatDate } from '../time';
+import { Avatar } from './avatar';
 import { ConfirmDialog } from './confirm-dialog';
 import { Tooltip } from './tooltip';
 import { canLeave, useUnsavedGuard } from './unsaved-guard';
@@ -8,7 +9,18 @@ import { canLeave, useUnsavedGuard } from './unsaved-guard';
 // Feature 005 US5: the top-right profile icon and its menu (FR-030 to FR-032). Switching user signs the person out
 // exactly as Sign out does; nothing about either person is stored in the browser.
 
-export interface Me { id: string; name: string; email: string; role: string; created_at?: string }
+// VM-001: email may be absent (a mobile-only account); `mode` is the server's gate (verification or forced change).
+export interface Me {
+  id: string;
+  name: string;
+  email: string | null;
+  role: string;
+  created_at?: string;
+  mode?: 'ACTIVE' | 'VERIFICATION_REQUIRED' | 'PASSWORD_CHANGE_REQUIRED';
+  contacts?: { email: string | null; email_verified: boolean; phone: string | null; phone_verified: boolean };
+  contact_review_required?: boolean;
+  picture_url?: string | null;
+}
 
 export const ROLE_NAMES: Record<string, string> = { ADMINISTRATOR: 'Administrator', OFFICE_TEAM: 'Office Team', ACCOUNTANT: 'Accountant' };
 
@@ -67,7 +79,8 @@ export function ProfileMenu({ me, onSignedOut }: { me: Me; onSignedOut: (switche
           aria-controls="profile-panel"
           onClick={() => setOpen(!open)}
         >
-          {initials(me.name)}
+          {/* VM-001-FR-032: the picture, or the default avatar (replacing initials). */}
+          <Avatar name={me.name} pictureUrl={me.picture_url} size={32} />
         </button>
       </Tooltip>
       {open ? (
@@ -75,7 +88,8 @@ export function ProfileMenu({ me, onSignedOut }: { me: Me; onSignedOut: (switche
           <div className="account-who">
             <strong>{me.name}</strong>
             <span>{roleName}</span>
-            <span>{me.email}</span>
+            {me.contacts?.email ?? me.email ? <span>{me.contacts?.email ?? me.email}</span> : null}
+            {me.contacts?.phone ? <span>{me.contacts.phone}</span> : null}
             {me.created_at ? <span>Account created {formatDate(me.created_at)}</span> : null}
           </div>
           <form className="account-panel" onSubmit={changePassword}>
@@ -84,6 +98,7 @@ export function ProfileMenu({ me, onSignedOut }: { me: Me; onSignedOut: (switche
             <button type="submit">Change password</button>
             {passwordMessage ? <p role="status">{passwordMessage}</p> : null}
           </form>
+          <a href="#/profile" className="button secondary small" onClick={() => setOpen(false)}>Profile</a>
           <div className="account-actions">
             <button type="button" className="secondary" onClick={() => canLeave() && setConfirmSwitch(true)}>Switch user</button>
             <button type="button" className="secondary" onClick={() => canLeave() && signOut(false)}>Sign out</button>
@@ -93,7 +108,7 @@ export function ProfileMenu({ me, onSignedOut }: { me: Me; onSignedOut: (switche
       <ConfirmDialog
         open={confirmSwitch}
         title="Switch user?"
-        message={`${me.name} will be signed out, exactly as with Sign out. The next person signs in with their own email and password.`}
+        message={`${me.name} will be signed out, exactly as with Sign out. The next person signs in with their own email or mobile number and password.`}
         confirmLabel="Switch user"
         onCancel={() => setConfirmSwitch(false)}
         onConfirm={() => {

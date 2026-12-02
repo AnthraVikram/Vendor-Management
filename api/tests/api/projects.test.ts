@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { prisma } from '../../src/db';
 import { app, createCategory, createTimelineItem, createUser, createVendor, dayOffset, insertProgressUpdate, resetDatabase, signIn } from '../helpers';
 
 describe('projects', () => {
@@ -215,8 +216,47 @@ describe('project dates, figures and filters (Feature 004 US5)', () => {
     await session.client.patch(`/api/projects/${project.id}`).send({ name: 'Lake House', status: 'ACTIVE' });
     expect((await session.client.get(`/api/projects/${project.id}`)).body.completed_on).toBeNull();
 
+    // Superseded by VM-001-FR-055 (T035): a project created as Completed has its creation date, not none.
     const bornDone = (await session.client.post('/api/projects').send({ name: 'Born Done', status: 'COMPLETED' })).body;
     const view = (await session.client.get(`/api/projects/${bornDone.id}`)).body;
+    expect(view.health).toBe('COMPLETED');
+    expect(view.completed_on).toBe(dayOffset(0));
+  });
+
+  // VM-001 US-07 (T035): FR-055 and verification.md note U7.
+  it('keeps the completion date of the current Completed period through edits, archive and restore, and records each completion', async () => {
+    const { session } = await admin();
+    const project = (await session.client.post('/api/projects').send({ name: 'Lake House', status: 'ACTIVE' })).body;
+    await session.client.patch(`/api/projects/${project.id}`).send({ name: 'Lake House', status: 'COMPLETED' });
+    const completion = await prisma.historyEntry.findFirstOrThrow({ where: { projectId: project.id, action: 'EDITED' }, orderBy: { createdAt: 'desc' } });
+    await prisma.historyEntry.update({ where: { id: completion.id }, data: { createdAt: new Date(`${dayOffset(-10)}T06:00:00.000Z`) } });
+    const read = async () => (await session.client.get(`/api/projects/${project.id}`)).body.completed_on;
+    expect(await read()).toBe(dayOffset(-10));
+
+    await session.client.patch(`/api/projects/${project.id}`).send({ name: 'Lake House Villa', site_location: 'Pune' });
+    await session.client.post(`/api/projects/${project.id}/archive`);
+    await session.client.post(`/api/projects/${project.id}/restore`);
+    expect(await read()).toBe(dayOffset(-10));
+
+    expect((await session.client.patch(`/api/projects/${project.id}`).send({ name: 'Lake House Villa', status: 'ON_HOLD' })).status).toBe(200);
+    expect(await read()).toBeNull();
+    expect((await session.client.patch(`/api/projects/${project.id}`).send({ name: 'Lake House Villa', status: 'COMPLETED' })).status).toBe(200);
+    expect(await read()).toBe(dayOffset(0));
+    const completions = await prisma.historyEntry.findMany({ where: { projectId: project.id, action: 'EDITED', changes: { path: ['status', 'to'], equals: 'COMPLETED' } } });
+    expect(completions).toHaveLength(2);
+  });
+
+  it('never takes a completion date from the caller: a sent date is ignored', async () => {
+    const { session } = await admin();
+    const project = (await session.client.post('/api/projects').send({ name: 'Lake House', status: 'COMPLETED', completed_on: '2020-01-01' })).body;
+    await session.client.patch(`/api/projects/${project.id}`).send({ completed_on: '2020-01-01' });
+    expect((await session.client.get(`/api/projects/${project.id}`)).body.completed_on).toBe(dayOffset(0));
+  });
+
+  it('shows Completed without a date when history cannot establish it (created before history recording)', async () => {
+    const { user, session } = await admin();
+    const project = await prisma.project.create({ data: { name: 'Old Flat', status: 'COMPLETED', createdById: user.id, updatedById: user.id } });
+    const view = (await session.client.get(`/api/projects/${project.id}`)).body;
     expect(view.health).toBe('COMPLETED');
     expect(view.completed_on).toBeNull();
   });

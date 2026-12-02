@@ -77,6 +77,8 @@ describe('seed (US8)', () => {
       ...vendors.map((vendor) => vendor.email).filter((email): email is string => email !== null),
     ];
     for (const email of emails) expect(email).toMatch(/@example\.com$/);
+    // VM-001 T045: sample staff have a verified email, so they pass the verification gate.
+    for (const user of await prisma.staffUser.findMany()) expect(user.emailVerifiedAt).not.toBeNull();
 
     const { client } = await signIn('admin@example.com', process.env.SEED_ADMIN_PASSWORD);
     const dashboard = (await client.get('/api/dashboard')).body as { items: { group: string | null }[]; missing_update: unknown[] };

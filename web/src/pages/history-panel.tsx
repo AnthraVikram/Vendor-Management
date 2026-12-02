@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { formatDate, formatDateTime } from '../time';
 
+// VM-001: id is null for the system actor ICON Emergency Recovery (DEC-27, SET-20).
 interface Person {
-  id: string;
+  id: string | null;
   name: string;
 }
 
@@ -21,7 +22,16 @@ interface History {
   entries: Entry[];
 }
 
-export type HistoryTarget = 'vendor_id' | 'project_id' | 'document_id' | 'import_run_id' | 'client_advance_id' | 'client_quotation_id' | 'client_purchase_order_id';
+export type HistoryTarget =
+  | 'vendor_id'
+  | 'project_id'
+  | 'document_id'
+  | 'import_run_id'
+  | 'client_advance_id'
+  | 'client_quotation_id'
+  | 'client_purchase_order_id'
+  | 'staff_user_id'
+  | 'staff_invitation_id';
 
 // Shared with the dashboard's recent activity, so both use the same words (Feature 005 FR-023).
 export const ACTIONS: Record<string, string> = {
@@ -56,6 +66,20 @@ export const ACTIONS: Record<string, string> = {
   ATTACHMENT_REMOVED: 'Attachment removed',
   SUPERSEDED: 'Attachment superseded',
   WARNING_CONFIRMED: 'Warning confirmed',
+  // VM-001 staff and invitation events (FR-041).
+  INVITED: 'Invited',
+  INVITATION_REPLACED: 'Invitation replaced',
+  INVITATION_REVOKED: 'Invitation revoked',
+  ACTIVATED: 'Account activated',
+  ROLE_CHANGED: 'Role changed',
+  REVOKED: 'Account revoked',
+  PASSWORD_RESET: 'Password reset',
+  CONTACT_ADDED: 'Contact verification started',
+  CONTACT_VERIFIED: 'Contact verified',
+  CONTACT_CORRECTED: 'Contact corrected by an Administrator',
+  PROFILE_EDITED: 'Profile edited',
+  EMERGENCY_PASSWORD_RESET: 'Emergency password reset',
+  EMERGENCY_CONTACT_CORRECTION: 'Emergency contact correction',
 };
 
 // Field and detail names that do not read well when simply un-snake-cased.
