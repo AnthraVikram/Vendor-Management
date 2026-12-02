@@ -44,13 +44,13 @@ description: "Task list for VM-002 Timelines & Delays"
 
 - [ ] T011 [P] [US3] Write `api/tests/api/task-status.test.ts` first: every move creates a permanent TaskStatusChange with old and new status, actor and time; corrections are new entries; concurrent moves handled with row locks (FR-016, FR-017, FR-022)
 - [ ] T012 [US3] Implement `POST /tasks/:id/status`, `GET /tasks/:id/history`, `GET /milestones/:id/history` (status changes with the automatic marker, the triggering task and the actor, FR-028) and `GET /projects/:projectId/board` (milestones with status, progress, overdue, vendors and tasks; standalone tasks; project progress)
-- [ ] T013 [US3] Build `web/src/pages/project-board.tsx` as the project's first tab using the VM-005 board components: milestone sections, Standalone Tasks section, drag and drop plus action menu, collapse with counts, completed milestones may start collapsed, failed move returns the card with a message; a link to a milestone opens the board at that milestone, expanded (FR-018 to FR-024; VM-005-FR-013, FR-033 to FR-038; SET-17)
-- [ ] T014 [P] [US3] Playwright journeys in `web/e2e/`: move a task by keyboard and by touch, failed move, the Done message naming the task with project progress, "All tasks done" without status change, board at 375 pixels (VM-005-FR-028, FR-034, FR-037)
+- [ ] T013 [US3] Build `web/src/pages/project-board.tsx` as the project's first tab to the approved T035 board mock-ups (SET-29, SET-30: milestone cards in Not Started, In Progress and Completed columns by derived status, not draggable; tasks expanding within the card and moving between its three status groups by drag-and-drop or Move menu; standalone tasks in a separate card with three lanes below the columns; collapsed read-only "Earlier timeline records" section; side column with Project progress, At a glance, Client finance and Recent changes; no Group by or full-screen controls; visual columns scrolling sideways on phones) using the VM-005 board components: milestone sections, Standalone Tasks section, drag and drop plus action menu, collapse with counts, completed milestones may start collapsed, failed move returns the card with a message; a link to a milestone opens the board at that milestone, expanded (FR-018 to FR-024; VM-005-FR-013, FR-033 to FR-038; SET-17)
+- [ ] T014 [P] [US3] Playwright journeys in `web/e2e/` (board per SET-29): move a task by keyboard and by touch, failed move, the Done message naming the task with project progress, "All tasks done" without status change, board at 375 pixels (VM-005-FR-028, FR-034, FR-037)
 
 ## Phase 6: US-04 Calculate milestone progress automatically (P1)
 
 - [ ] T015 [P] [US4] Write `api/tests/api/milestone-progress.test.ts` first: all Done → Completed; reopen → In Progress or Not Started; add a task to a Completed milestone → reopens; archive every task → Not Started, 0%, change recorded; no control sets a percentage; the milestone history route returns each automatic change (FR-025 to FR-031, SET-19)
-- [ ] T016 [US4] Show milestone status and progress read-only on the board and list views (FR-029, FR-031) in `web/src/pages/project-board.tsx`
+- [ ] T016 [US4] Show milestone status and progress read-only on the board and list views; on the board, a milestone card's column is its derived status and cannot be changed by staff (FR-029, FR-031; SET-29) in `web/src/pages/project-board.tsx`
 
 ## Phase 7: US-05 View overall project progress (P1)
 
@@ -62,7 +62,7 @@ description: "Task list for VM-002 Timelines & Delays"
 
 ## Phase 9: US-07 View milestones in a list/timeline view (P2)
 
-- [ ] T019 [P] [US7] Build the list/timeline view replacing `web/src/pages/project-timeline.tsx`: milestones with target date, status, progress and responsible vendors; dated by target date, undated after (FR-032); apply VM-005-FR-039 wording (Milestone, Task; 'Target date' only for milestones) on the board and this view; tests in `web/tests/`
+- [ ] T019 [P] [US7] Build the list/timeline view replacing `web/src/pages/project-timeline.tsx`: milestones with target date, status, progress and responsible vendors; dated by target date, undated after (FR-032); apply VM-005-FR-039 wording (Milestone, Task; 'Target date' only for milestones) on the board and this view; include the collapsed, read-only "Earlier timeline records" section (SET-28); tests in `web/tests/`
 
 ## Phase 10: US-08 Assign vendors to milestones (P2)
 
@@ -92,7 +92,7 @@ description: "Task list for VM-002 Timelines & Delays"
 
 - [ ] T027 Write `api/tests/api/timeline-migration.test.ts` first: one test per SET-13 item and DEC-23 item (vendor-assigned activity → new milestone named after it with target date = old deadline and vendor moved, activity becomes its task; unassigned activity → standalone task, deadline kept only in the legacy record; milestone deadline → target date, planned date kept; archived items not converted; status mapping with no update = Not Started; schedule matched only on one unambiguous same-project, same-vendor activity, otherwise flagged; each new task starts with one MIGRATED status entry; legacy rows and history unchanged)
 - [ ] T028 Write the data migration in `api/prisma/migrations/` implementing T027 and writing LegacyReconciliationFlag rows
-- [ ] T029 Make `GET /projects/:projectId/timeline` read-only for legacy records; refuse legacy write routes with a message pointing to the board; show legacy delays and issues on the converted task or milestone through the legacy link, without rewriting them (contract; research R-04)
+- [ ] T029 Make `GET /projects/:projectId/timeline` read-only for legacy records; refuse legacy write routes with a message pointing to the board; show legacy delays and issues on the converted task or milestone through the legacy link, without rewriting them; this route feeds the "Earlier timeline records" section of the Board and list/timeline views (SET-28, SET-30) (contract; research R-04)
 - [ ] T030 Produce the migration report for the Product Owner (counts and every flagged record) from a rehearsal on a copy of development data; no in-app reconciliation screen (DEC-33) (`specs/002-timelines-delays/migration-report.md`)
 
 ---
@@ -108,7 +108,7 @@ description: "Task list for VM-002 Timelines & Delays"
 
 **Purpose**: build this module's screens to look exactly like the screenshots (FR-063). T035 comes before T013 and T019.
 
-- [ ] T035 GATE: mock-ups of the Kanban board (desktop and 390 pixels) and the list/timeline view, built from `123028`'s layout with VM-005's board components, approved by the Product Owner before T013 and T019 start (VM-005-FR-042)
+- [X] T035 GATE: mock-ups of the Kanban board (desktop and 390 pixels) and the list/timeline view with the collapsed "Earlier timeline records" section (SET-28), built from `123028`'s layout with VM-005's board components, approved by the Product Owner before T013 and T019 start (VM-005-FR-042) — list/timeline mock-ups approved 2026-12-02 (SET-29); board mock-ups approved 2026-12-02 with the decisions in SET-30 (canvas https://claude.ai/artifact/8xnEWanovkNy8XLi9dYUxD, boards A to G)
 - [ ] T036 Build the board, list/timeline view, milestone and task forms and schedule and pricing tables to their screenshots (`123028`, `122900`, `123103`) or approved mock-ups, with no dead space (VM-005-FR-041) in `web/src/pages/`
 - [ ] T037 Side-by-side images at 1150 and 390 pixels in `verification.md` using VM-005's capture, signed off by the Product Owner (FR-063, VM-005-FR-043)
 

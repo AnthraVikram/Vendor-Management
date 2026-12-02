@@ -230,6 +230,8 @@ The board uses three status columns:
 
 Milestones appear as separate horizontal sections. Each milestone section contains its own three status columns.
 
+*Amended by SET-29 (2026-12-02): milestones appear as cards in Not Started, In Progress and Completed columns by derived status; tasks expand within the card (see the note under VM-002-FR-024).*
+
 Tasks belonging to a milestone appear in the relevant column within that milestone section.
 
 Standalone tasks appear in a separate section called **Standalone Tasks**, with the same three status columns.
@@ -359,6 +361,8 @@ Acceptance scenarios:
 ## US-03 — Manage progress through Kanban (Priority P1)
 
 As a staff member, I want to move tasks between visual status columns so that progress can be updated quickly.
+
+*Scenarios 2 to 4 amended by SET-29 and SET-30 (2026-12-02): the board columns hold milestone cards by derived status; tasks expand within their milestone card and move between its Not Started, In Progress and Done groups by drag-and-drop or a Move menu; milestone cards cannot be dragged.*
 
 Acceptance scenarios:
 
@@ -541,6 +545,8 @@ Acceptance scenarios:
 - **VM-002-FR-022 — Drag-and-drop:** Staff MUST be able to move task cards between status columns using drag-and-drop. A successful move MUST update the task status and create a permanent progress update.
 - **VM-002-FR-023 — Alternative status control:** An accessible alternative to drag-and-drop MUST be available for changing task status.
 - **VM-002-FR-024 — Board organisation:** Milestone sections MUST be collapsible and expandable. Task counts and milestone progress MUST remain visible when a section is collapsed. Completed milestones MAY be collapsed by default.
+- **Amended by SET-29 (2026-12-02):** the Board view shows each milestone as a card in a Not Started, In Progress or Completed column by its derived status, with its tasks expanding within the card; this replaces the milestone-section layout in FR-019 to FR-021 and FR-024. Task status changes, drag-and-drop (FR-022), the accessible alternative (FR-023) and permanent history are unchanged. The final wording for task movement inside a card and for standalone tasks follows the approved T035 board mock-ups.
+- **Amended by SET-30 (2026-12-02), final:** an expanded milestone card groups its tasks as Not Started, In Progress and Done; tasks move between the groups by drag-and-drop (FR-022) or a Move menu (FR-023), each move creating a permanent, append-only history record. Milestone cards cannot be dragged; their column is the derived milestone status (FR-025). Standalone tasks (FR-021) sit in a separate card below the three columns, with three status lanes, visually distinct from milestone cards. The read-only "Earlier timeline records" section appears, collapsed by default, on both the Board and the List and timeline view (SET-28). No Group by or full-screen controls.
 - **VM-002-FR-025 — Milestone status calculation:** Milestone status MUST be derived from its non-archived tasks; archived tasks are excluded (SET-19):
   - No tasks, or no remaining non-archived tasks: Not Started (and 0% under VM-002-FR-029).
   - All tasks Not Started: Not Started.
