@@ -4,8 +4,17 @@ JSON over `/api`; active session required; all three roles (FR-015). Money amoun
 
 | Method and path | Purpose | Notes |
 |---|---|---|
-| `GET /dashboard`, `/dashboard/overview`, `/dashboard/summary` | Dashboard | Changed: milestone groups, filters and sorting (FR-019, FR-020); attention list (FR-022); recent delays and issues (FR-021); recent-changes feed (FR-026); Missing update removed |
+| `GET /dashboard`, `/dashboard/overview`, `/dashboard/summary` | Dashboard | Changed: milestone groups, filters and sorting (FR-019, FR-020); attention list (FR-022); Missing update removed. Amended 2026-12-03: recent delays and issues, `recently_updated` and `recent_activity` move to the feeds below; `after_completion_count` leaves `GET /projects/:id` (SET-31) |
+| `GET /dashboard/feeds/delays-issues?cursor=` | Bottom panel 1 (FR-021, FR-034) | New 2026-12-03. `{ items, next_cursor }`, 10 per page, newest first, `next_cursor` null at the end |
+| `GET /dashboard/feeds/activity?cursor=` | Bottom panel 2 (FR-026, FR-034) | New 2026-12-03. Same shape; financial entries only for roles VM-006 allows, never with amounts (VM-006-FR-037) |
+| `GET /dashboard/feeds/recently-updated?cursor=` | Bottom panel 3 (FR-026, FR-034) | New 2026-12-03. Same shape; one row per active project with its latest change time. SET-33: each row also carries `progress` (`done`, `total`, `percent`, VM-002's figure) and `health` (FR-017), the same values `GET /projects/:id` returns |
 | `GET /projects`, `GET /projects/:id` | Directory and overview figures | Changed: VM-002 progress, overdue milestones, earliest open target date (FR-016, FR-018, FR-031) |
 | `GET /vendors/:id` | Vendor profile links | Changed: assignment status and responsible milestones (FR-006, FR-011) |
 | Link routes (create, edit, remove) | Project links | Removal: clears milestone responsibility (FR-003; changed in VM-002, T021); otherwise unchanged |
 | Section and section-assignment routes | Sections | Unchanged |
+
+## Feed paging (added 2026-12-03)
+
+- `cursor` is optional and opaque; omit it for the first page. A cursor that does not decode, belongs to another feed or fails validation is refused with 400 and the reason.
+- Pages are keyset pages bounded by the first page's `as_of` time (data-model, Paging cursor): following `next_cursor` to null returns every record exactly once.
+- A failed page changes nothing on the server; the client retries with the same cursor.
