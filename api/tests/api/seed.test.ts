@@ -81,10 +81,15 @@ describe('seed (US8)', () => {
     for (const user of await prisma.staffUser.findMany()) expect(user.emailVerifiedAt).not.toBeNull();
 
     const { client } = await signIn('admin@example.com', process.env.SEED_ADMIN_PASSWORD);
-    const dashboard = (await client.get('/api/dashboard')).body as { items: { group: string | null }[]; missing_update: unknown[] };
-    const groups = new Set(dashboard.items.map((item) => item.group));
+    // VM-004 (T027, SC-005): replaces the item-based sample checks ("every deadline group", "a Missing update", "No
+    // activities", "items due after the completion date") with the milestone samples that supersede them.
+    const dashboard = (await client.get('/api/dashboard')).body as { milestones: { group: string | null }[]; attention_projects: unknown[] };
+    const groups = new Set(dashboard.milestones.map((milestone) => milestone.group));
     for (const group of ['OVERDUE', 'DUE_TODAY', 'COMING_SOON', 'UPCOMING']) expect(groups).toContain(group);
-    expect(dashboard.missing_update.length).toBeGreaterThan(0);
+    expect(dashboard).not.toHaveProperty('missing_update');
+    expect(dashboard.attention_projects.length).toBeGreaterThan(0);
+    const feed = (await client.get('/api/dashboard/feeds/delays-issues')).body as { items: { level: string }[] };
+    expect(new Set(feed.items.map((row) => row.level))).toEqual(new Set(['PROJECT', 'MILESTONE', 'TASK']));
 
     const statuses = new Set<string>();
     let done = 0;
@@ -96,15 +101,16 @@ describe('seed (US8)', () => {
       done += timeline.items.filter((item) => item.status === 'DONE').length;
       afterCompletion += timeline.items.filter((item) => item.after_project_completion).length;
     }
-    expect([...statuses].sort()).toEqual(['COMPLETED', 'DELAYED', 'IN_PROGRESS', 'NOT_STARTED', 'NO_ACTIVITIES']);
+    expect([...statuses].sort()).toEqual(['COMPLETED', 'DELAYED', 'IN_PROGRESS', 'NOT_STARTED', 'NO_MILESTONES']);
     expect(done).toBeGreaterThan(0);
+    // The earlier timeline records keep VM-002's read-only marker (SET-31: never shown on a VM-004 screen).
     expect(afterCompletion).toBeGreaterThan(0);
 
-    // Quickstart 3.3: the seeded Delayed project shows upcoming items and items due after its completion date.
+    // Quickstart: the seeded Delayed project shows its upcoming milestones and no after-completion count (SET-31).
     const delayed = (await client.get('/api/projects')).body.find((row: { health: string }) => row.health === 'DELAYED') as { id: string };
-    const delayedDetail = (await client.get(`/api/projects/${delayed.id}`)).body as { upcoming: unknown[]; after_completion_count: number };
+    const delayedDetail = (await client.get(`/api/projects/${delayed.id}`)).body as { upcoming: unknown[] };
     expect(delayedDetail.upcoming.length).toBeGreaterThan(0);
-    expect(delayedDetail.after_completion_count).toBeGreaterThan(0);
+    expect(delayedDetail).not.toHaveProperty('after_completion_count');
 
     // VM-002 T034: sample milestones and tasks with derived status, an overdue milestone with several vendors, standalone
     // tasks, a milestone schedule and task-status history.

@@ -1,22 +1,17 @@
-// Project progress, health, the after-completion marker and attention reasons (FR-015b, FR-016, FR-017, FR-023a).
-// Each is worked out from saved data whenever it is shown; none is stored.
+// Project health (VM-004-FR-017), the attention reasons (FR-022) and the after-completion marker kept for VM-002's read-only
+// earlier timeline records (SET-31: never shown on a VM-004 screen). Progress is VM-002's projectProgress. Nothing is stored.
 
 export type ProjectHealth = 'COMPLETED' | 'DELAYED' | 'ONGOING';
 
-export type AttentionReason = { type: 'PAST_EXPECTED_COMPLETION' } | { type: 'OVERDUE_ITEMS'; count: number };
+export type AttentionReason = { type: 'PAST_EXPECTED_COMPLETION' } | { type: 'OVERDUE_MILESTONES'; count: number };
 
 type ItemStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'DONE';
 
-// Overdue items never change health: one late activity is shown by the overdue count, not as Delayed.
+// Overdue milestones never change health (FR-017): they are shown by the overdue count, not as Delayed.
 export function projectHealth(project: { status: string; expectedCompletionDate: string | null; today: string }): ProjectHealth {
   if (project.status === 'COMPLETED') return 'COMPLETED';
   if (project.expectedCompletionDate !== null && project.expectedCompletionDate < project.today) return 'DELAYED';
   return 'ONGOING';
-}
-
-export function projectProgress(items: { status: ItemStatus; archived: boolean }[]): { done: number; total: number } {
-  const counted = items.filter((item) => !item.archived);
-  return { done: counted.filter((item) => item.status === 'DONE').length, total: counted.length };
 }
 
 export function isAfterCompletion(
@@ -31,6 +26,6 @@ export function attentionReasons(project: { health: ProjectHealth; overdueCount:
   if (project.archived || project.health === 'COMPLETED') return [];
   const reasons: AttentionReason[] = [];
   if (project.health === 'DELAYED') reasons.push({ type: 'PAST_EXPECTED_COMPLETION' });
-  if (project.overdueCount > 0) reasons.push({ type: 'OVERDUE_ITEMS', count: project.overdueCount });
+  if (project.overdueCount > 0) reasons.push({ type: 'OVERDUE_MILESTONES', count: project.overdueCount });
   return reasons;
 }

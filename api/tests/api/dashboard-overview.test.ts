@@ -1,17 +1,12 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { HistoryAction } from '@prisma/client';
 import { prisma } from '../../src/db';
 import {
   app,
-  createAdvance,
   createCategory,
   createProject,
-  createTimelineItem,
   createUser,
   createVendor,
-  dayOffset,
-  insertProgressUpdate,
   resetDatabase,
   signIn,
 } from '../helpers';
@@ -24,17 +19,12 @@ type Agent = Awaited<ReturnType<typeof signIn>>['client'];
 let admin: { id: string };
 let client: Agent;
 
+// VM-004 (FR-016, FR-023, FR-026; SC-005): progress is VM-002's, from tasks, so these helpers make tasks where the
+// Feature 005 tests made timeline items. Standalone tasks count (VM-002-FR-030).
 async function items(projectId: string, done: number, open: number) {
   for (let index = 0; index < done + open; index += 1) {
-    const item = await createTimelineItem(admin.id, { projectId, name: `Item ${index}`, deadline: dayOffset(10 + index) });
-    if (index < done) await insertProgressUpdate({ itemId: item.id, status: 'DONE', actorId: admin.id });
+    await prisma.task.create({ data: { projectId, name: `Task ${index}`, status: index < done ? 'DONE' : 'NOT_STARTED', createdById: admin.id, updatedById: admin.id } });
   }
-}
-
-async function history(target: { vendorId?: string; projectId?: string; clientAdvanceId?: string }, action: HistoryAction, minutesAgo: number) {
-  return prisma.historyEntry.create({
-    data: { ...target, action, createdAt: new Date(Date.now() - minutesAgo * 60_000), createdById: admin.id, updatedById: admin.id },
-  });
 }
 
 beforeEach(async () => {
@@ -83,24 +73,29 @@ describe('dashboard counts (US3-1, FR-020)', () => {
     });
   });
 
-  it('leaves the Feature 003 summary and the Feature 004 dashboard responses as they were (FR-025)', async () => {
+  // VM-004 (SC-005): replaces "leaves the Feature 003 summary and the Feature 004 dashboard responses as they were".
+  // The summary is unchanged (FR-024, FR-025); the dashboard now returns milestones (FR-019) and the overview no longer
+  // carries the two lists the bottom panels page through (FR-034).
+  it('keeps the Feature 003 summary as it was and gives the VM-004 dashboard and overview shapes (FR-024, FR-025, FR-034)', async () => {
     const summary = await client.get('/api/dashboard/summary');
     expect(Object.keys(summary.body.vendors)).toEqual(['active']);
     expect(Object.keys(summary.body.projects).sort()).toEqual(['ACTIVE', 'COMPLETED', 'ON_HOLD', 'PLANNED']);
     const dashboard = await client.get('/api/dashboard');
-    expect(Object.keys(dashboard.body).sort()).toEqual(['attention_projects', 'due_soon', 'items', 'missing_update', 'overdue', 'recent_delays_and_issues', 'today']);
+    expect(Object.keys(dashboard.body).sort()).toEqual(['attention_projects', 'milestones', 'today']);
+    const overview = await client.get('/api/dashboard/overview');
+    expect(Object.keys(overview.body).sort()).toEqual(['counts', 'progress']);
   });
 });
 
 describe('project progress (US3-2, US3-3, FR-022)', () => {
-  it('lists up to 10 open projects with items, lowest percentage first, from done over non-archived items', async () => {
+  it('lists up to 10 open projects with tasks, lowest percentage first, from VM-002 progress over non-archived tasks', async () => {
     for (const [index, done] of [3, 0, 1, 2, 4, 1, 2, 3, 0, 1, 2].entries()) {
       const project = await createProject(admin.id, `Project ${String(index).padStart(2, '0')}`, 'ACTIVE');
       await items(project.id, done, 4 - done);
     }
     const withArchivedItem = await createProject(admin.id, 'Archived Item', 'ACTIVE');
     await items(withArchivedItem.id, 1, 1);
-    await createTimelineItem(admin.id, { projectId: withArchivedItem.id, name: 'Dropped', deadline: dayOffset(5), archived: true });
+    await prisma.task.create({ data: { projectId: withArchivedItem.id, name: 'Dropped', status: 'NOT_STARTED', archived: true, createdById: admin.id, updatedById: admin.id } });
     await createProject(admin.id, 'No Items', 'ACTIVE');
     const completed = await createProject(admin.id, 'Completed One', 'COMPLETED');
     await items(completed.id, 0, 1);
@@ -113,7 +108,7 @@ describe('project progress (US3-2, US3-3, FR-022)', () => {
     const names = progress.map((row) => row.name);
     expect(names).not.toContain('No Items');
     expect(names).not.toContain('Completed One');
-    // An archived item is not counted: 1 of 2, so 50%.
+    // An archived task is not counted: 1 of 2, so 50%.
     expect(progress.find((row) => row.name === 'Archived Item')).toMatchObject({ done: 1, total: 2, percent: 50 });
   });
 
@@ -125,75 +120,13 @@ describe('project progress (US3-2, US3-3, FR-022)', () => {
   });
 });
 
-describe('recently updated projects (US3-4, FR-023)', () => {
-  it('lists up to 5 open projects by their newest change to the project, its sections, assignments or timeline', async () => {
-    const category = await createCategory(admin.id, 'Carpentry');
-    const vendor = await createVendor(admin.id, { name: 'Mehta Carpentry', phone: '9000000811', categoryId: category.id });
-    const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((letter) => `Project ${letter}`);
-    const projects = [];
-    for (const name of names) projects.push(await createProject(admin.id, name, 'ACTIVE'));
-    const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000);
-    for (const [index, project] of projects.entries()) {
-      await prisma.project.update({ where: { id: project.id }, data: { updatedAt: at(1000 + index) } });
-    }
-    // Newest changes: a timeline item on C, a progress update on E, a section on F, a section assignment on A, a link on G.
-    const item = await createTimelineItem(admin.id, { projectId: projects[2].id, name: 'Tiling', deadline: dayOffset(3) });
-    await prisma.timelineItem.update({ where: { id: item.id }, data: { updatedAt: at(10) } });
-    const other = await createTimelineItem(admin.id, { projectId: projects[4].id, name: 'Paint', deadline: dayOffset(3) });
-    await prisma.timelineItem.update({ where: { id: other.id }, data: { updatedAt: at(900) } });
-    await insertProgressUpdate({ itemId: other.id, status: 'IN_PROGRESS', actorId: admin.id, createdAt: at(5) });
-    const section = await prisma.projectSection.create({ data: { projectId: projects[5].id, name: 'Execution', position: 0, createdById: admin.id, updatedById: admin.id, updatedAt: at(20) } });
-    const sectionA = await prisma.projectSection.create({ data: { projectId: projects[0].id, name: 'Execution', position: 0, createdById: admin.id, updatedById: admin.id, updatedAt: at(800) } });
-    await prisma.sectionAssignment.create({ data: { sectionId: sectionA.id, vendorId: vendor.id, createdById: admin.id, updatedById: admin.id, updatedAt: at(2) } });
-    await prisma.vendorProjectLink.create({ data: { vendorId: vendor.id, projectId: projects[6].id, createdById: admin.id, updatedById: admin.id, updatedAt: at(30) } });
-    expect(section).toBeDefined();
-    const archived = await createProject(admin.id, 'Archived Recent', 'ACTIVE');
-    await prisma.project.update({ where: { id: archived.id }, data: { archived: true } });
-
-    const { recently_updated: recent } = (await client.get('/api/dashboard/overview')).body as { recently_updated: { name: string; updated_at: string }[] };
-    expect(recent.map((row) => row.name)).toEqual(['Project A', 'Project E', 'Project C', 'Project F', 'Project G']);
-    expect(new Date(recent[0].updated_at).getTime()).toBeGreaterThan(at(3).getTime());
-  });
-});
-
-describe('recent activity (US3-4, FR-023)', () => {
-  it('lists the 10 newest vendor and project history entries with who, what and when', async () => {
-    const category = await createCategory(admin.id, 'Carpentry');
-    const vendor = await createVendor(admin.id, { name: 'Mehta Carpentry', phone: '9000000821', categoryId: category.id });
-    const project = await createProject(admin.id, 'Lake House', 'ACTIVE');
-    for (let minutes = 20; minutes >= 9; minutes -= 1) await history({ projectId: project.id }, 'EDITED', minutes);
-    await history({ vendorId: vendor.id }, 'ARCHIVED', 1);
-
-    const { recent_activity: activity } = (await client.get('/api/dashboard/overview')).body as {
-      recent_activity: { action: string; target: { kind: string; id: string; name: string }; created_at: string; created_by: { name: string } }[];
-    };
-    expect(activity).toHaveLength(10);
-    expect(activity[0]).toMatchObject({ action: 'ARCHIVED', target: { kind: 'vendor', id: vendor.id, name: 'Mehta Carpentry' }, created_by: { name: 'Asha Admin' } });
-    expect(activity[1]).toMatchObject({ action: 'EDITED', target: { kind: 'project', id: project.id, name: 'Lake House' } });
-    expect(activity.map((row) => new Date(row.created_at).getTime())).toEqual([...activity.map((row) => new Date(row.created_at).getTime())].sort((a, b) => b - a));
-  });
-
-  // Feature 003 FR-017 lets all three roles view advance amounts; the overview follows the same ADVANCE_VIEWERS list.
-  it('shows client-advance entries to every role allowed to see advance amounts (Feature 003 FR-017, FR-025)', async () => {
-    const project = await createProject(admin.id, 'Lake House', 'ACTIVE');
-    const advance = await createAdvance({ projectId: project.id, amount: '50000.00', receivedOn: dayOffset(-1), actorId: admin.id });
-    await prisma.historyEntry.deleteMany();
-    await history({ clientAdvanceId: advance.id }, 'CREATED', 1);
-    await history({ projectId: project.id }, 'EDITED', 2);
-    await createUser({ email: 'office@example.com', role: 'OFFICE_TEAM', actorId: admin.id });
-    await createUser({ email: 'accounts@example.com', role: 'ACCOUNTANT', actorId: admin.id });
-
-    const kinds = async (agent: Agent) =>
-      ((await agent.get('/api/dashboard/overview')).body.recent_activity as { target: { kind: string } }[]).map((row) => row.target.kind);
-    expect(await kinds(client)).toEqual(['client_advance', 'project']);
-    expect(await kinds((await signIn('accounts@example.com')).client)).toEqual(['client_advance', 'project']);
-    expect(await kinds((await signIn('office@example.com')).client)).toEqual(['client_advance', 'project']);
-  });
-});
+// VM-004 (SC-005): "recently updated projects" and "recent activity" moved with their lists to the paged feeds;
+// their cases are kept and extended in dashboard-feeds.test.ts.
 
 describe('access', () => {
   it('refuses signed-out requests to the overview and the summary', async () => {
     expect((await request(app).get('/api/dashboard/overview')).status).toBe(401);
     expect((await request(app).get('/api/dashboard/summary')).status).toBe(401);
+    for (const feed of ['delays-issues', 'activity', 'recently-updated']) expect((await request(app).get(`/api/dashboard/feeds/${feed}`)).status).toBe(401);
   });
 });

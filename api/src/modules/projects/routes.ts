@@ -14,8 +14,7 @@ import { assignmentStatuses } from '../links/statuses';
 import { createBlueprint } from '../sections/routes';
 import { currentSectionsOf, sectionsPayload } from '../sections/present';
 import { DEFAULT_SECTIONS } from '../../lib/blueprint';
-import { itemInclude } from '../timeline/present';
-import { hasItemDueWithinWeek, projectFigures, upcomingItems } from './figures';
+import { figuresInclude, hasMilestoneDueWithinWeek, projectFigures, upcomingMilestones } from './figures';
 
 const DATE_MESSAGE = 'Enter a date as YYYY-MM-DD.';
 const ORDER_MESSAGE = 'The expected completion date cannot be before the start date.';
@@ -135,7 +134,7 @@ const listQuerySchema = z.object({
 
 const STATUS_ORDER: Record<string, number> = { PLANNED: 0, ACTIVE: 1, ON_HOLD: 2, COMPLETED: 3 };
 
-// In progress (FR-020): not archived, not Completed, with items, and above 0% and below 100%.
+// In progress (VM-004-FR-023): not archived, not Completed, VM-002 progress above 0% and below 100%.
 export function isInProgress(project: { archived: boolean; status: string }, progress: { done: number; total: number }): boolean {
   return !project.archived && project.status !== 'COMPLETED' && progress.total > 0 && progress.done > 0 && progress.done < progress.total;
 }
@@ -179,16 +178,16 @@ projectRouter.get(
           : {}),
       },
       include: {
-        timelineItems: { where: { archived: false }, include: itemInclude },
+        ...figuresInclude,
         _count: { select: { links: { where: { removedAt: null } } } },
       },
       orderBy: { name: 'asc' },
     });
     const today = todayInIndia();
     const rows = projects
-      .map((project) => ({ project, figures: projectFigures(project, project.timelineItems, today) }))
+      .map((project) => ({ project, figures: projectFigures(project, today) }))
       .filter(({ figures }) => !hasOverdue || figures.overdue_count > 0)
-      .filter(({ project }) => !dueWithinWeek || hasItemDueWithinWeek(project.timelineItems, today))
+      .filter(({ project }) => !dueWithinWeek || hasMilestoneDueWithinWeek(project, today))
       .filter(({ project, figures }) => !progress || isInProgress(project, figures.progress));
     const sorted =
       sort === 'status'
@@ -265,7 +264,7 @@ projectRouter.get(
             },
           },
         },
-        timelineItems: { where: { archived: false }, include: itemInclude },
+        ...figuresInclude,
         schedules: {
           where: { archived: false },
           orderBy: [{ workDate: 'asc' }, { startTime: 'asc' }],
@@ -283,7 +282,7 @@ projectRouter.get(
         })
       : [];
     const today = todayInIndia();
-    const figures = projectFigures(project, project.timelineItems, today);
+    const figures = projectFigures(project, today);
     const [statusOf, past, completion, sections, sectionsOf] = await Promise.all([
       assignmentStatuses({ projectId: project.id }),
       // Removed assignments, kept as read-only past assignments (FR-013a). They have no status and are not counted.
@@ -301,12 +300,14 @@ projectRouter.get(
       health: figures.health,
       progress: figures.progress,
       overdue_count: figures.overdue_count,
-      after_completion_count: figures.after_completion_count,
-      upcoming: upcomingItems(project.timelineItems, today),
+      // FR-018: up to 5 open milestones, nearest target date first. The after-completion count is gone (SET-31).
+      upcoming: upcomingMilestones(project, today),
       completed_on: completion ? indiaDateOf(completion.createdAt) : null,
       ...sections,
       links: project.links.map((link) => ({
-        assignment_status: statusOf(link.vendor.id, project.id),
+        // VM-004-FR-007, FR-011: assignment status and the milestones this vendor is responsible for.
+        assignment_status: statusOf(link.vendor.id, project.id).status,
+        responsible_milestones: statusOf(link.vendor.id, project.id).milestones,
         sections: sectionsOf(link.vendor.id, project.id).map(({ id, name }) => ({ id, name })),
         id: link.id,
         vendor_id: link.vendor.id,
