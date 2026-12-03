@@ -1,35 +1,28 @@
-# Specification Quality Checklist: UI/UX Overhaul
+# Specification Quality Checklist: 005-ui-ux-overhaul
 
-**Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-11-09
-**Feature**: [spec.md](../spec.md)
+**Created**: 2026-11-24 | **Revised**: 2026-11-30 | **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
-- [x] No implementation details (languages, frameworks, APIs)
 - [x] Focused on user value and business needs
-- [x] Written for non-technical stakeholders
-- [x] All mandatory sections completed
+- [x] Written for non-technical readers; technical detail is in the plan and contracts
+- [x] Mandatory sections completed
 
 ## Requirement Completeness
 
-- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] No NEEDS CLARIFICATION markers remain
 - [x] Requirements are testable and unambiguous
+- [x] Scope is bounded; dependencies and assumptions identified
+- [x] Acceptance scenarios and edge cases are complete
 - [x] Success criteria are measurable
-- [x] Success criteria are technology-agnostic (no implementation details)
-- [x] All acceptance scenarios are defined
-- [x] Edge cases are identified
-- [x] Scope is clearly bounded
-- [x] Dependencies and assumptions identified
 
 ## Feature Readiness
 
-- [x] All functional requirements have clear acceptance criteria
-- [x] User scenarios cover primary flows
-- [x] Feature meets measurable outcomes defined in Success Criteria
-- [x] No implementation details leak into specification
+- [x] Ready for planning
 
 ## Notes
 
-- All three markers resolved on 2026-11-09 by the product owner (Q1 sign out then sign in; Q2 auto-assign to the project, FR-015a; Q3 text-only sections). 16/16 items pass.
-- 2026-11-09 (second pass, owner brief): added Problem Statement, Goals, Non-goals, Non-Functional Requirements, Data Model Implications, System Impact, Dependencies and Risks. Data Model Implications and System Impact name screens, server actions and stored records at the level the owner asked for; they name no language, framework or library, so "No implementation details" still passes. FR-031 no longer promises a last-password-change date, because none is recorded. 16/16 items pass.
+- Status: approved by the Product Owner (version 1.0). Pilot module. Aligned with the current governing versions, PRD v1.3 and Constitution v2.2.1 (SET-15, SET-16, SET-20), the decisions log through SET-20, and the 2026-11-30 audit corrections.
+- Planned on 2026-11-30: plan.md, research.md, data-model.md, quickstart.md and contracts/. tasks.md generated on 2026-12-01 by the task workflow; awaiting Product Owner approval before implementation.
+- DEC-19 is decided and amendment C is approved and applied (SET-16): Playwright is in the constitution's tool list (Principle II, added in version 2.2.0, unchanged in the current 2.2.1) and PRD section 12 (added in version 1.2, unchanged in the current 1.3), for development and CI only; manual visual and accessibility reviews remain required. Verified 2026-11-30: VM-005 is ready for planning. Playwright is installed during VM-005 implementation, not before. VM-005-FR-003 covers the VM-001 account statuses and SYNC-01. DEC-04 and DEC-05 are needed at visual review, not for planning.
+- Ticks are the author's review of the specification as it stands on 2026-11-30.

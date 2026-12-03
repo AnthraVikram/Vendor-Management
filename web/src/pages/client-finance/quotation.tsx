@@ -1,4 +1,5 @@
 import { FormEvent, type ReactNode, useState } from 'react';
+import { StatusPill } from '../../badges';
 import { api, ApiError } from '../../api/client';
 import { formatDate, formatDateTime } from '../../time';
 import { HistoryPanel } from '../history-panel';
@@ -215,7 +216,7 @@ function RevisionItem({ revision, data, role, meId, onChanged, extra }: { revisi
         </div>
         <div className="advance-money">
           <p className="advance-amount">{inclGst(revision.amount)}</p>
-          <span className="status-badge">{REVISION_WORDS[status]}</span>
+          <StatusPill status={status} label={REVISION_WORDS[status]} />
         </div>
       </div>
       <p className="meta">

@@ -7,7 +7,7 @@
 | Company / client | ICON Design Consultants |
 | Version | 1.3 – Rebaseline, reconciled with the specification baseline (2026-11-30); section 12 amended for the approved browser test tool (amendment C, 2026-11-30, version 1.2); FR-14 and sections 9.1 and 10.1 amended for emergency contact correction (SET-20, 2026-12-01, version 1.3) |
 | Status | Approved by the Product Owner on 2026-11-30 (decisions log SET-15); amendment C approved on 2026-11-30 (SET-16); SET-20 amendment approved on 2026-12-01. Remaining open items are listed in Appendix C |
-| Detailed requirements | Ten module specifications in `specs/baseline/` (VM-001 to VM-010) and the decisions log `specs/baseline/decisions.md` |
+| Detailed requirements | Ten module specifications in `specs/` (VM-001 to VM-010) and the decisions log `specs/decisions.md` |
 | Product type | Internal web application |
 | Primary users | ICON staff |
 | Reference design | Approved POC screenshots in `docs/images/` |
@@ -236,7 +236,7 @@ Four module specifications define the boundaries of future work. They are not pa
 | VM-009 GST & Financial Compliance | Tax rules, GST breakdowns and compliance reports, kept separate from the original financial records | Deferred; draft with owner decisions; needs accountant input |
 | VM-010 Unified Dashboard & Cross-Project Analytics | New cross-project analytics beyond the VM-004 summaries | Deferred; draft with owner decisions |
 
-Before any of them is planned, the PRD needs functional requirements covering it. Proposed FR-18 to FR-21 exist in `specs/baseline/prd-amendments-proposed.md` but are not adopted (Appendix C). A deferred specification does not make its functionality part of the pilot.
+Before any of them is planned, the PRD needs functional requirements covering it. Proposed FR-18 to FR-21 exist in `specs/prd-amendments-proposed.md` but are not adopted (Appendix C). A deferred specification does not make its functionality part of the pilot.
 
 ## 7. UI/UX and visual design requirements
 

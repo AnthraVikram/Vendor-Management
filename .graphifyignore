@@ -1,9 +1,7 @@
 # Historical as-built feature specifications (specs/001 to specs/006) are kept for
 # traceability only and must not appear in the knowledge graph as current requirements.
-# The governing specifications are in specs/baseline/, which stays in the graph.
+# The governing specifications moved from specs/baseline/ to specs/ on 2026-12-02 and stay in the graph, so the
+# historical folders whose names they now use (002, 003, 005) are no longer listed; the historical versions remain in Git.
 /specs/001-core-auth-directory/
-/specs/002-timelines-delays/
-/specs/003-import-documents-advances/
 /specs/004-vendor-project-visibility/
-/specs/005-ui-ux-overhaul/
 /specs/006-project-financial-foundation/

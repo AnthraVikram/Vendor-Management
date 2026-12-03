@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createCategory,
+  createMilestone,
   createProject,
   createTimelineItem,
   createUser,
@@ -39,8 +40,12 @@ describe('links', () => {
     expect((await session.client.post(`/api/projects/${third.id}/links`).send({ vendor_id: vendor.id })).status).toBe(409);
     await prisma.vendor.update({ where: { id: vendor.id }, data: { archived: false, updatedById: admin.id } });
 
+    // VM-002 FR-039: every schedule is for a milestone (milestone_id required); these tests only add one.
+    const firstMilestone = await createMilestone(admin.id, first.id);
+    const secondMilestone = await createMilestone(admin.id, second.id);
     const schedule = await session.client.post(`/api/projects/${first.id}/schedules`).send({
       vendor_id: vendor.id,
+      milestone_id: firstMilestone.id,
       task: 'Doors',
       work_date: '2026-11-02',
       start_time: '09:00',
@@ -55,6 +60,7 @@ describe('links', () => {
 
     const unpriced = await session.client.post(`/api/projects/${second.id}/schedules`).send({
       vendor_id: vendor.id,
+      milestone_id: secondMilestone.id,
       task: 'Measure',
       work_date: '2026-11-05',
       start_time: '09:00',
@@ -118,8 +124,9 @@ describe('links', () => {
     const vendor = await createVendor(admin.id, { name: 'Mehta', phone: '9000000061', categoryId: category.id });
     const project = await createProject(admin.id, 'Lake House');
     const link = await session.client.post(`/api/projects/${project.id}/links`).send({ vendor_id: vendor.id });
+    const milestone = await createMilestone(admin.id, project.id);
     const schedule = await session.client.post(`/api/projects/${project.id}/schedules`).send({
-      vendor_id: vendor.id, task: 'Measure', work_date: '2026-11-05', start_time: '09:00', end_time: '10:00', required_team_size: 1,
+      vendor_id: vendor.id, milestone_id: milestone.id, task: 'Measure', work_date: '2026-11-05', start_time: '09:00', end_time: '10:00', required_team_size: 1,
     });
     const uploaded = await session.client.post(`/api/schedules/${schedule.body.id}/costing-sheet`).attach('file', Buffer.from('%PDF-1.1\n%%EOF'), 'measure.pdf');
     const fileId = uploaded.body.current_file.id as string;
@@ -132,7 +139,12 @@ describe('links', () => {
   });
 });
 
-describe('link removal and timeline items', () => {
+// VM-002 T021 (FR-007; spec section 16.1 item 8) supersedes Feature 002 FR-005 here: removing a vendor's link no longer
+// clears it from legacy timeline items, which are kept read-only and unchanged. The former tests "clears the responsible
+// vendor on that project only" and "also clears it on an archived project" asserted that clearing; these replace them
+// with the stronger rule that every legacy record and its history stay exactly as they were. The milestone clearing that
+// replaces it is tested in milestone-responsibility.test.ts.
+describe('link removal and legacy timeline items', () => {
   beforeEach(async () => {
     await resetDatabase();
   });
@@ -181,7 +193,6 @@ describe('link removal and timeline items', () => {
       responsibleVendorId: vendor.id,
     });
     await insertProgressUpdate({ itemId: item.id, status: 'IN_PROGRESS', actorId: admin.id, note: 'Started' });
-    await session.client.patch(`/api/timeline-items/${item.id}`).send({ deadline: dayOffset(6) });
     const stamp = { createdById: admin.id, updatedById: admin.id };
     await prisma.delay.create({ data: { projectId: project.id, timelineItemId: item.id, reason: 'Board late', ...stamp } });
     await prisma.coordinationIssue.create({
@@ -214,80 +225,36 @@ describe('link removal and timeline items', () => {
     };
   }
 
-  type Snapshot = Awaited<ReturnType<typeof snapshotOf>>;
-
-  function expectOnlyResponsibleCleared(before: Snapshot, after: Snapshot, actorId: string) {
-    const { responsibleKind, responsibleVendorId, updatedById, updatedAt, ...rest } = after.item;
-    const {
-      responsibleKind: _kind,
-      responsibleVendorId: _vendor,
-      updatedById: _by,
-      updatedAt: _at,
-      ...restBefore
-    } = before.item;
-    expect(rest).toEqual(restBefore);
-    expect(responsibleKind).toBe('NONE');
-    expect(responsibleVendorId).toBeNull();
-    expect(updatedById).toBe(actorId);
-    expect(updatedAt.getTime()).toBeGreaterThanOrEqual(before.item.updatedAt.getTime());
-    expect(after.updates).toEqual(before.updates);
-    expect(after.dateChanges).toEqual(before.dateChanges);
-    expect(after.delays).toEqual(before.delays);
-    expect(after.issues).toEqual(before.issues);
-    expect(after.responsibleChanges.slice(0, before.responsibleChanges.length)).toEqual(before.responsibleChanges);
-    const added = after.responsibleChanges.slice(before.responsibleChanges.length);
-    expect(added).toHaveLength(1);
-    expect(added[0]).toMatchObject({
-      cause: 'LINK_REMOVED',
-      oldKind: 'VENDOR',
-      newKind: 'NONE',
-      newVendorId: null,
-      createdById: actorId,
-    });
+  async function everything() {
+    const ids = (await prisma.timelineItem.findMany({ select: { id: true }, orderBy: { id: 'asc' } })).map((row) => row.id);
+    return Promise.all(ids.map(snapshotOf));
   }
 
-  it('clears the responsible vendor on that project only, keeping everything else (US1-9, US1-10, FR-005)', async () => {
-    const { admin, session, vendor, link, item, shelved, firm, otherVendorItem, otherProjectItem } = await setup();
-    const before = await snapshotOf(item.id);
-    const shelvedBefore = await snapshotOf(shelved.id);
-    const othersQuery = { where: { id: { in: [firm.id, otherVendorItem.id, otherProjectItem.id] } }, orderBy: { id: 'asc' as const } };
-    const untouched = await prisma.timelineItem.findMany(othersQuery);
-
+  it('leaves every legacy timeline item, update, date and responsibility change, delay and issue unchanged (FR-007, 16.1 item 8)', async () => {
+    const { session, link } = await setup();
+    const before = await everything();
     const removed = await session.client.delete(`/api/links/${link.id}`);
     expect(removed.status).toBe(200);
-    expect([...removed.body.cleared_timeline_item_ids].sort()).toEqual([item.id, shelved.id].sort());
+    expect(removed.body.cleared_milestone_ids).toEqual([]);
+    expect(removed.body).not.toHaveProperty('cleared_timeline_item_ids');
     expect(removed.body.archived_schedule_ids).toEqual([]);
-
-    const after = await snapshotOf(item.id);
-    expectOnlyResponsibleCleared(before, after, admin.id);
-    expectOnlyResponsibleCleared(shelvedBefore, await snapshotOf(shelved.id), admin.id);
-    expect(after.responsibleChanges.at(-1)?.oldVendorId).toBe(vendor.id);
-    expect(await prisma.timelineItem.findMany(othersQuery)).toEqual(untouched);
-
-    const shown = await session.client.get(`/api/timeline-items/${item.id}`);
-    expect(shown.body.responsible.label).toBe('No responsible party');
-    expect(shown.body.responsible_changes[0]).toMatchObject({ cause: 'LINK_REMOVED', created_by: { id: admin.id } });
+    expect(await everything()).toEqual(before);
   });
 
-  it('also clears it on an archived project, changing nothing else and keeping ordinary writes refused (US1-11, FR-025)', async () => {
-    const { admin, session, project, link, item, firm } = await setup();
+  it('removes the link on an archived project too, still changing no legacy record, and legacy writes stay refused', async () => {
+    const { session, project, link, item } = await setup();
     expect((await session.client.post(`/api/projects/${project.id}/archive`)).status).toBe(200);
-    const before = await snapshotOf(item.id);
-    const firmBefore = await prisma.timelineItem.findUniqueOrThrow({ where: { id: firm.id } });
-
+    const before = await everything();
     const removed = await session.client.delete(`/api/links/${link.id}`);
     expect(removed.status).toBe(200);
-    expect(removed.body.cleared_timeline_item_ids).toContain(item.id);
-    expectOnlyResponsibleCleared(before, await snapshotOf(item.id), admin.id);
-    expect(await prisma.timelineItem.findUniqueOrThrow({ where: { id: firm.id } })).toEqual(firmBefore);
+    expect(await everything()).toEqual(before);
 
     const create = await session.client
       .post(`/api/projects/${project.id}/timeline-items`)
       .send({ item_type: 'MILESTONE', name: 'New', deadline: dayOffset(3) });
-    expect(create.status).toBe(409);
-    expect(create.body.code).toBe('PROJECT_ARCHIVED');
+    expect(create.status).toBe(410);
+    expect(create.body.code).toBe('LEGACY_TIMELINE_READ_ONLY');
     const edit = await session.client.patch(`/api/timeline-items/${item.id}`).send({ name: 'Changed' });
-    expect(edit.status).toBe(409);
-    expect(edit.body.code).toBe('PROJECT_ARCHIVED');
+    expect(edit.status).toBe(410);
   });
 });

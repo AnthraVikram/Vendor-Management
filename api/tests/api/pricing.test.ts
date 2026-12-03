@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { app, createCategory, createProject, createUser, createVendor, resetDatabase, signIn } from '../helpers';
+import { app, createCategory, createMilestone, createProject, createUser, createVendor, resetDatabase, signIn } from '../helpers';
+// VM-002 FR-039: every schedule is for a milestone (milestone_id required); these tests only add one.
 
 async function scheduled() {
   const admin = await createUser({ email: 'admin@example.com' });
@@ -10,14 +11,15 @@ async function scheduled() {
   await prismaRate(admin.id, vendor.id);
   const project = await createProject(admin.id, 'Lake House');
   await session.client.post(`/api/projects/${project.id}/links`).send({ vendor_id: vendor.id });
+  const milestone = await createMilestone(admin.id, project.id);
   const first = await session.client.post(`/api/projects/${project.id}/schedules`).send({
-    vendor_id: vendor.id, task: 'One', work_date: '2026-11-02', start_time: '09:00', end_time: '10:00', required_team_size: 1,
+    vendor_id: vendor.id, milestone_id: milestone.id, task: 'One', work_date: '2026-11-02', start_time: '09:00', end_time: '10:00', required_team_size: 1,
   });
   const second = await session.client.post(`/api/projects/${project.id}/schedules`).send({
-    vendor_id: vendor.id, task: 'Two', work_date: '2026-11-03', start_time: '09:00', end_time: '10:00', required_team_size: 1,
+    vendor_id: vendor.id, milestone_id: milestone.id, task: 'Two', work_date: '2026-11-03', start_time: '09:00', end_time: '10:00', required_team_size: 1,
   });
   const third = await session.client.post(`/api/projects/${project.id}/schedules`).send({
-    vendor_id: vendor.id, task: 'Three', work_date: '2026-11-04', start_time: '09:00', end_time: '10:00', required_team_size: 1,
+    vendor_id: vendor.id, milestone_id: milestone.id, task: 'Three', work_date: '2026-11-04', start_time: '09:00', end_time: '10:00', required_team_size: 1,
   });
   return { session, vendor, first: first.body.id as string, second: second.body.id as string, third: third.body.id as string };
 }
@@ -70,6 +72,23 @@ describe('pricing', () => {
     const previous = replaced.body.file_history.find((entry: { archived: boolean }) => entry.archived);
     expect(previous.archived_at).toBeTruthy();
     expect(previous.archived_by.name).toBeTruthy();
+  });
+
+  // VM-002 T024 (FR-046, FR-053): schedule pricing stays on the schedule. It is not copied to the vendor-project link and
+  // creates no purchase order, payment, quotation or other client financial record.
+  it('creates no financial record and leaves the vendor-project link unchanged (VM-002 FR-046, FR-053)', async () => {
+    const { session, vendor, first, third } = await scheduled();
+    const { prisma } = await import('../../src/db');
+    const link = await prisma.vendorProjectLink.findFirstOrThrow({ where: { vendorId: vendor.id } });
+    const financial = async () => [
+      await prisma.clientPurchaseOrder.count(), await prisma.clientAdvance.count(), await prisma.clientQuotation.count(),
+      await prisma.quotationRevision.count(), await prisma.clientApproval.count(), await prisma.financialAttachment.count(),
+    ];
+    const before = await financial();
+    await session.client.put(`/api/schedules/${first}/price`).send({ amount: '1500.00' });
+    await session.client.post(`/api/schedules/${third}/costing-sheet`).attach('file', Buffer.from('%PDF-1.1\n%%EOF'), 'sheet.pdf');
+    expect(await financial()).toEqual(before);
+    expect(await prisma.vendorProjectLink.findUniqueOrThrow({ where: { id: link.id } })).toEqual(link);
   });
 
   it('switches pricing method by clearing first and keeps both histories readable (US6-8)', async () => {

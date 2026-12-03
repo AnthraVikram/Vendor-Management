@@ -41,6 +41,25 @@ function mockDashboard(body: unknown, status = 200) {
   }));
 }
 
+// VM-005 SET-26 (screenshot 122724): the dashboard greets the signed-in person by first name, by the time of day in IST.
+describe('dashboard greeting (screenshot 122724)', () => {
+  afterEach(() => vi.useRealTimers());
+  for (const [utc, part] of [['2026-12-02T03:30:00Z', 'morning'], ['2026-12-02T08:30:00Z', 'afternoon'], ['2026-12-02T13:30:00Z', 'evening']] as const) {
+    it(`says good ${part} at ${utc} UTC`, async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(utc));
+      mockDashboard(overview);
+      render(<Dashboard name="Asha Admin" />);
+      expect(await screen.findByRole('heading', { level: 1, name: `Good ${part}, Asha` })).toBeInTheDocument();
+    });
+  }
+  it('keeps the plain title when no name is given', async () => {
+    mockDashboard(overview);
+    render(<Dashboard />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+  });
+});
+
 async function overviewRegion() {
   return screen.findByRole('region', { name: 'Business overview' });
 }

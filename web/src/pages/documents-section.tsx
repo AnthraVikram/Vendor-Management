@@ -5,6 +5,7 @@ import { notify } from '../notify';
 import { HistoryPanel } from './history-panel';
 import { formatDateTime } from '../time';
 import { Skeleton } from '../ui/skeleton';
+import { LoadFailure } from '../ui/load-failure';
 
 interface DocumentItem {
   id: string;
@@ -183,7 +184,7 @@ export function DocumentsSection({ parent, parentId, parentArchived }: { parent:
       {parentArchived ? (
         <p className="notice">This {parent === 'vendors' ? 'vendor' : 'project'} is archived, so its documents are read-only. They can still be downloaded.</p>
       ) : null}
-      {error ? <p className="error form-error" role="alert">{error}</p> : null}
+      {error && !documents ? <LoadFailure message={error} onRetry={load} /> : error ? <p className="error form-error" role="alert">{error}</p> : null}
       {!documents && !error ? <Skeleton label="Loading documents" rows={3} /> : null}
       {documents && documents.length > 0 ? (
         <ul className="grid" aria-label="Documents">
@@ -194,7 +195,7 @@ export function DocumentsSection({ parent, parentId, parentArchived }: { parent:
                 <div className="document-body">
                   <p className="document-title">
                     <strong>{document.title}</strong>
-                    <span className="status-badge status-planned">{TYPES[document.document_type] ?? PROJECT_ONLY_TYPES[document.document_type] ?? document.document_type}</span>
+                    <span className="chip">{TYPES[document.document_type] ?? PROJECT_ONLY_TYPES[document.document_type] ?? document.document_type}</span>
                     {document.archived ? <ArchivedBadge /> : null}
                   </p>
                   <p className="meta">

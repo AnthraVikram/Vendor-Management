@@ -4,7 +4,8 @@ import { render } from '@testing-library/react';
 import { ArchivedBadge, AssignmentStatusBadge, AvailabilityBadge, HealthBadge, ProjectStatusBadge } from '../src/badges';
 
 // Feature 005 US6 (T037): one visual system on every page (FR-033 to FR-036, FR-041). Vitest does not load CSS, so
-// these read the stylesheet; how the pages actually look is checked by hand in T048.
+// these read the stylesheet; how the pages actually look is checked by hand in T048. VM-005 (T005, T022) supersedes the
+// assertions named below: primary buttons (FR-001), the status treatments (FR-003) and the shell (FR-006).
 
 const css = readFileSync('src/styles.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -20,7 +21,8 @@ function declaration(body: string, property: string): string | undefined {
 
 describe('yellow is never a page or large-panel background (FR-033)', () => {
   // The client-advance tiles count as large panels (owner decision on T048 defect D3).
-  const LARGE = ['body', 'main', 'section', '.app', '.workspace', '.content', '.sidebar', '.card', '.section', '.dashboard-panel', '.profile-panel', '.confirm-dialog', '.dashboard-tiles a.tile-money', '.dashboard-tiles a.tile-money:hover'];
+  // VM-005-FR-006: the top bar and breadcrumb strip replace the sidebar and workspace.
+  const LARGE = ['body', 'main', 'section', '.app', '.topnav', '.crumb-bar', '.content', '.main-nav', '.card', '.section', '.dashboard-panel', '.profile-panel', '.confirm-dialog', '.dashboard-tiles a.tile-money', '.dashboard-tiles a.tile-money:hover'];
 
   it.each(LARGE)('%s has no yellow background', (selector) => {
     const offenders = rules
@@ -31,17 +33,23 @@ describe('yellow is never a page or large-panel background (FR-033)', () => {
   });
 });
 
-describe('primary actions (FR-033, FR-034)', () => {
-  it('are yellow with black text', () => {
+describe('primary actions (VM-005-FR-001, superseding Feature 005 FR-033)', () => {
+  it('are near-black with white text', () => {
     const [, body] = rules.find(([selectors]) => selectors.includes('button') && selectors.includes('.button'))!;
+    expect(declaration(body, 'background')).toBe('var(--primary)');
+    expect(declaration(body, 'color')).toBe('var(--on-primary)');
+  });
+
+  it('may mark one attention action in yellow with black text', () => {
+    const [, body] = rules.find(([selectors]) => selectors.includes('button.attention'))!;
     expect(declaration(body, 'background')).toBe('var(--accent)');
     expect(declaration(body, 'color')).toBe('var(--on-accent)');
   });
 });
 
-describe('one colour treatment per meaning (FR-036)', () => {
-  const FAMILIES = ['success', 'warning', 'danger', 'info', 'completed'];
-  const MARKER = /\.(status|health|assignment|availability|flag|outcome|role)-[a-z-]+$|^\.role-badge$/;
+describe('one colour treatment per meaning (FR-036, VM-005-FR-003)', () => {
+  const FAMILIES = ['success', 'warning', 'danger', 'info', 'neutral', 'underway'];
+  const MARKER = /\.(tone|status|health|assignment|availability|flag|outcome|role)-[a-z-]+$|^\.role-badge$/;
 
   // Which palette families a rule's colour, background and border use.
   function families(body: string): string[] {
@@ -58,7 +66,7 @@ describe('one colour treatment per meaning (FR-036)', () => {
   const markers = rules.flatMap(([selectors, body]) => selectors.filter((selector) => MARKER.test(selector) && !selector.includes('::') && !selector.includes('outcome-row-')).map((selector) => [selector, body] as const));
 
   it('finds the marker rules it checks', () => {
-    expect(markers.map(([selector]) => selector)).toEqual(expect.arrayContaining(['.status-planned', '.health-delayed', '.assignment-in-progress', '.status-archived', '.flag-overdue']));
+    expect(markers.map(([selector]) => selector)).toEqual(expect.arrayContaining(['.tone-neutral', '.tone-underway', '.tone-complete', '.tone-late', '.tone-refused', '.status-archived', '.flag-overdue']));
   });
 
   it.each(markers.map(([selector, body]) => [selector, body]))('%s uses one palette family or none', (_selector, body) => {
@@ -66,13 +74,17 @@ describe('one colour treatment per meaning (FR-036)', () => {
     expect(families(body)).not.toContain('accent');
   });
 
+  // VM-005-FR-003: grey, soft yellow, green, amber and red. Every status reaches one of these through badges.tsx, so
+  // a status has the same treatment wherever it shows.
   it.each([
-    ['in progress', ['.status-badge.status-in-progress', '.assignment-in-progress']],
-    ['completed', ['.status-completed', '.assignment-completed', '.health-completed']],
-    ['delayed', ['.assignment-delayed', '.health-delayed']],
-  ])('gives "%s" the same treatment everywhere', (_meaning, selectors) => {
-    const used = selectors.map((selector) => families(rules.find(([list]) => list.includes(selector))![1]).join());
-    expect(new Set(used).size).toBe(1);
+    ['.tone-neutral', 'neutral'],
+    ['.tone-underway', 'underway'],
+    ['.tone-complete', 'success'],
+    ['.tone-late', 'warning'],
+    ['.tone-refused', 'danger'],
+    ['.flag-overdue', 'warning'],
+  ])('%s uses the %s palette', (selector, family) => {
+    expect(families(rules.find(([list]) => list.includes(selector))![1])).toEqual([family]);
   });
 });
 
@@ -129,9 +141,23 @@ describe('the profile tooltip stays out of the open menu (FR-040, T048 O4)', () 
 });
 
 describe('sign-in branding is readable (FR-041, T048 D1)', () => {
-  it('uses the body text colour on the white card, not the navigation text colour', () => {
-    const [, body] = rules.find(([selectors]) => selectors.includes('.auth-card .brand'))!;
-    expect(declaration(body, 'color')).toBe('var(--text)');
+  // SET-26 (screenshot 122618) supersedes the white card: the wordmark now sits on the near-black brand panel, so it
+  // must use the light navigation text colour there.
+  it('uses the light navigation text colour on the near-black brand panel', () => {
+    const [, panel] = rules.find(([selectors]) => selectors.includes('.auth-brand-panel'))!;
+    expect(declaration(panel, 'background')).toBe('var(--nav-bg)');
+    const [, body] = rules.find(([selectors]) => selectors.includes('.auth-brand-panel .brand'))!;
+    expect(declaration(body, 'color')).toBe('var(--nav-text)');
+  });
+});
+
+// VM-005 T038 (FR-005, screenshot 122809): list filters that are fields take the chip shape, keeping the field edge colour.
+describe('list filters are chip-shaped (T038)', () => {
+  it('rounds the filter fields like the chips and keeps the 3:1 field edge', () => {
+    const [, body] = rules.find(([selectors]) => selectors.some((selector) => selector.includes('.filter-form > label:not(.search):not(.filter-chip) > select')))!;
+    expect(declaration(body, 'border-radius')).toBe('999px');
+    const [, field] = rules.find(([selectors]) => selectors.includes('.filter-form input'))!;
+    expect(declaration(field, 'border-color')).toBe('var(--input-border)');
   });
 });
 

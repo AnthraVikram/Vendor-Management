@@ -135,7 +135,8 @@ describe('archived records look archived everywhere (US4-4, US4-6, FR-027)', () 
       vendor_categories: [], role_on_project: null, scope_of_work: null, note: null, assignment_status: 'NO_ACTIVITIES', sections: [],
     };
     mockRecord('/api/projects/p1', project(false, [archivedVendor]));
-    render(<ProjectDetail id="p1" />);
+    // VM-005-FR-013 (T011): the project's areas are tabs now, so the test opens the tab it checks.
+    render(<ProjectDetail id="p1" tab="vendors" />);
     const vendors = await screen.findByRole('region', { name: 'Vendors' });
     const card = within(vendors).getByRole('link', { name: 'Mehta Carpentry' }).closest('article')!;
     expect(card).toHaveClass('is-archived');

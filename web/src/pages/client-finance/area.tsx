@@ -6,6 +6,7 @@ import { Quotation } from './quotation';
 import { Receipts } from './receipts';
 import { ClientFinanceHistory, Summary } from './summary';
 import type { ClientFinance, Role } from './types';
+import { LoadFailure } from '../../ui/load-failure';
 
 // The project's Client finance area (FR-043). It replaces the Client advances section in place: existing advances
 // appear among the receipts. Load errors show inline, so the page's toasts are unchanged.
@@ -43,7 +44,7 @@ export function ClientFinanceArea({ projectId, version = 0 }: { projectId: strin
         </div>
         <p>Quotation, purchase orders and money received from the client. Amounts include GST.</p>
       </div>
-      {error ? <p className="error form-error" role="alert">{error}</p> : null}
+      {error && !data ? <LoadFailure message={error} onRetry={load} /> : error ? <p className="error form-error" role="alert">{error}</p> : null}
       {!data && !error ? <Skeleton label="Loading client finance" rows={3} /> : null}
       {data && me ? (
         <>

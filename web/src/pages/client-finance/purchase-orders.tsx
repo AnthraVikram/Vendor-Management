@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { StatusPill } from '../../badges';
 import { api, ApiError } from '../../api/client';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { formatDate, formatDateTime } from '../../time';
@@ -106,7 +107,7 @@ function PoItem({ po, data, role, meId, onChanged }: { po: PurchaseOrder; data: 
         </div>
         <div className="advance-money">
           <p className="advance-amount">{inclGst(po.amount)}</p>
-          <span className="status-badge">{STATE_LABELS[po.state]}</span>
+          <StatusPill status={po.state} label={STATE_LABELS[po.state]} />
         </div>
       </div>
       <p className="meta">Entered by {po.created_by.name} · {formatDateTime(po.created_at)}</p>

@@ -214,3 +214,57 @@ describe('directory first page at 1,000 vendors and 200 projects (VM-001 FR-059)
     expect(sorted[4]).toBeLessThan(CI_LIMIT_MS);
   }, 120000);
 });
+
+// VM-002 T032 (research R-05, a technical recommendation, not an approved requirement): one project board with 50
+// milestones and 500 tasks, with status history, loads within 2 seconds. Measured times are printed and recorded.
+describe('project board at 50 milestones and 500 tasks (VM-002 R-05)', () => {
+  const BOARD_BUDGET_MS = 2000;
+  let agent: Agent;
+  let projectId = '';
+
+  beforeAll(async () => {
+    await resetDatabase();
+    const admin = await createUser({ email: 'admin@example.com', name: 'Asha Admin' });
+    agent = (await signIn('admin@example.com')).client;
+    const stamp = { createdById: admin.id, updatedById: admin.id };
+    const today = todayInIndia();
+    projectId = randomUUID();
+    await prisma.project.create({ data: { id: projectId, name: 'Large villa', status: 'ACTIVE', ...stamp } });
+    const vendorIds = Array.from({ length: 10 }, () => randomUUID());
+    await prisma.vendor.createMany({ data: vendorIds.map((id, index) => ({ id, name: `Vendor ${index}`, phone: `95${String(index).padStart(8, '0')}`, gstRegistered: false, ...stamp })) });
+    await prisma.vendorProjectLink.createMany({ data: vendorIds.map((vendorId) => ({ projectId, vendorId, ...stamp })) });
+    const milestoneIds = Array.from({ length: 50 }, () => randomUUID());
+    await prisma.milestone.createMany({
+      data: milestoneIds.map((id, index) => ({ id, projectId, name: `Milestone ${index}`, targetDate: index % 5 === 0 ? null : toDateColumn(addDays(today, index - 20)), responsibleKind: 'VENDORS' as const, archived: index === 49, ...stamp })),
+    });
+    await prisma.milestoneVendor.createMany({ data: milestoneIds.flatMap((milestoneId, index) => [0, 1].map((slot) => ({ milestoneId, vendorId: vendorIds[(index + slot) % 10], ...stamp }))) });
+    const statuses = ['NOT_STARTED', 'IN_PROGRESS', 'DONE'] as const;
+    const taskIds = Array.from({ length: 500 }, () => randomUUID());
+    await prisma.task.createMany({
+      data: taskIds.map((id, index) => ({ id, projectId, milestoneId: index % 25 === 0 ? null : milestoneIds[index % 50], name: `Task ${index}`, status: statuses[index % 3], archived: index % 40 === 0, ...stamp })),
+    });
+    await prisma.taskStatusChange.createMany({
+      data: taskIds.flatMap((taskId, index) => (index % 3 === 0 ? [] : [{ taskId, oldStatus: 'NOT_STARTED' as const, newStatus: statuses[index % 3], source: 'STAFF' as const, ...stamp }])),
+    });
+  }, 300000);
+
+  it('has the volume the recommendation names', async () => {
+    expect(await prisma.milestone.count({ where: { projectId } })).toBe(50);
+    expect(await prisma.task.count({ where: { projectId } })).toBe(500);
+  });
+
+  it('loads the board within 2 seconds', async () => {
+    await agent.get(`/api/projects/${projectId}/board`);
+    const times: number[] = [];
+    for (let run = 0; run < 5; run += 1) {
+      const start = performance.now();
+      const response = await agent.get(`/api/projects/${projectId}/board`);
+      times.push(performance.now() - start);
+      expect(response.status).toBe(200);
+      expect(response.body.milestones).toHaveLength(49);
+    }
+    const sorted = [...times].sort((a, b) => a - b);
+    console.info(`VM-002 R-05 board: median ${sorted[2].toFixed(0)} ms, slowest ${sorted[4].toFixed(0)} ms (recommendation 2000 ms)`);
+    expect(sorted[4]).toBeLessThan(BOARD_BUDGET_MS);
+  }, 120000);
+});

@@ -146,7 +146,8 @@ describe('header search (US7-1, FR-037)', () => {
   it('sits in the header of every page', async () => {
     await renderShell('/dashboard');
     const header = (await screen.findByRole('searchbox', { name: 'Search vendors and projects' })).closest('header');
-    expect(header).toHaveClass('topbar');
+    // VM-005-FR-006 supersedes the class: the shell's top bar is now the near-black navigation bar.
+    expect(header).toHaveClass('topnav');
   });
 });
 
@@ -159,7 +160,7 @@ describe('breadcrumbs (US7-2, FR-038)', () => {
   it('shows Vendors / name on a vendor page, with a working earlier link', async () => {
     await renderShell('/vendors/v1');
     const nav = await trail();
-    await waitFor(() => expect(nav).toHaveTextContent('Vendors/Mehta Carpentry'));
+    await waitFor(() => expect(nav).toHaveTextContent('Vendors›Mehta Carpentry'));
     expect(within(nav).getByRole('link', { name: 'Vendors' })).toHaveAttribute('href', '#/vendors');
     expect(within(nav).getByText('Mehta Carpentry')).toHaveAttribute('aria-current', 'page');
   });
@@ -167,18 +168,18 @@ describe('breadcrumbs (US7-2, FR-038)', () => {
   it('shows Projects / name on a project page', async () => {
     await renderShell('/projects/p1');
     const nav = await trail();
-    await waitFor(() => expect(nav).toHaveTextContent('Projects/Lake House'));
+    await waitFor(() => expect(nav).toHaveTextContent('Projects›Lake House'));
     expect(within(nav).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '#/projects');
   });
 
   it('shows Vendors / Import vendors on the import page and Vendors / Import history on the history page', async () => {
     await renderShell('/vendors/import');
-    expect(await trail()).toHaveTextContent('Vendors/Import vendors');
+    expect(await trail()).toHaveTextContent('Vendors›Import vendors');
     await act(async () => {
       window.location.hash = '/vendor-imports';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    await waitFor(async () => expect(await trail()).toHaveTextContent('Vendors/Import history'));
+    await waitFor(async () => expect(await trail()).toHaveTextContent('Vendors›Import history'));
   });
 
   it('shows no breadcrumbs on top-level pages', async () => {
@@ -209,14 +210,20 @@ describe('one date format (US7-5, FR-042)', () => {
 
   it('shows project dates as "1 Nov 2026" and times as "3 Nov 2026, 10:30"', async () => {
     mockApi();
-    const { container } = render(<ProjectDetail id="p1" />);
+    // VM-002-FR-018: the project opens on the Board, so a test of the Overview opens that tab.
+    const { container, rerender } = render(<ProjectDetail id="p1" tab="overview" />);
     const overview = await screen.findByRole('region', { name: 'Overview' });
     expect(overview).toHaveTextContent('1 Nov 2026');
     expect(overview).toHaveTextContent('20 Dec 2026');
     expect(overview).toHaveTextContent('12 Nov 2026');
+    expectNoIsoDates(container);
+    // VM-005-FR-013 (T011): the project's areas are tabs now, so the test opens the tab it checks.
+    rerender(<ProjectDetail id="p1" tab="schedules" />);
     expect(await screen.findByText(/1000\.00 · charge · Asha Admin · 20 Oct 2026/)).toBeInTheDocument();
-    expect(screen.getByText('Removed by Asha Admin on 3 Nov 2026, 10:30')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'When' })).toHaveTextContent('2 Nov 2026');
+    expectNoIsoDates(container);
+    rerender(<ProjectDetail id="p1" tab="vendors" />);
+    expect(await screen.findByText('Removed by Asha Admin on 3 Nov 2026, 10:30')).toBeInTheDocument();
     expectNoIsoDates(container);
   });
 
@@ -272,11 +279,14 @@ describe('confirming removals (FR-043)', () => {
 
   it('asks before removing a vendor from a project, naming both and the consequence; Cancel sends nothing', async () => {
     const fetchMock = mockApi();
-    render(<ProjectDetail id="p1" />);
+    render(<ProjectDetail id="p1" tab="vendors" />);
     await userEvent.click(await screen.findByRole('button', { name: 'Remove from project' }));
     const dialog = screen.getByRole('dialog', { name: 'Remove Mehta Carpentry from Lake House?' });
     expect(dialog).toHaveTextContent('section');
     expect(dialog).toHaveTextContent('kept under Past vendors');
+    // VM-005-FR-020 (T016): the actual consequence, and that nothing is deleted.
+    expect(dialog).toHaveTextContent('Its schedules on this project are archived');
+    expect(dialog).toHaveTextContent('Nothing is deleted');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(deletes(fetchMock)).toEqual([]);
 

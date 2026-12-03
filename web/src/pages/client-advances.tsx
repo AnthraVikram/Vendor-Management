@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { StatusPill } from '../badges';
 import { api } from '../api/client';
 import { formatDate } from '../time';
 import { Skeleton } from '../ui/skeleton';
+import { LoadFailure } from '../ui/load-failure';
 
 interface StandingAdvance {
   id: string;
@@ -23,23 +25,23 @@ export function ClientAdvances({ scope }: { scope: 'all' | 'month' }) {
   const [advances, setAdvances] = useState<StandingAdvance[] | null>(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const load = () => {
+    setError('');
     api<StandingAdvance[]>(`/api/client-advances?scope=${scope}`).then(setAdvances).catch((caught: Error) => setError(caught.message));
-  }, [scope]);
+  };
+  useEffect(load, [scope]);
 
   return (
     <section className="grid">
       <header className="page-header">
         <div className="page-title">
-          <p className="eyebrow">Client advances</p>
           <h1>{TITLES[scope]}</h1>
-          <p className="page-subtitle">The standing advances behind this dashboard figure, archived projects included.</p>
         </div>
         <div className="page-actions">
           <a className="button secondary" href="#/dashboard">Back to the dashboard</a>
         </div>
       </header>
-      {error ? <p className="error form-error" role="alert">{error}</p> : null}
+      {error ? <LoadFailure message={error} onRetry={load} /> : null}
       {!advances && !error ? <Skeleton label="Loading client advances" /> : null}
       {advances && advances.length > 0 ? (
         <div className="section">
@@ -56,7 +58,7 @@ export function ClientAdvances({ scope }: { scope: 'all' | 'month' }) {
                   <div className="advance-what">
                     <p className="advance-project">
                       <a href={`#/projects/${advance.project.id}`}>{advance.project.name}</a>
-                      {advance.project.archived ? <span className="status-badge status-archived">Project archived</span> : null}
+                      {advance.project.archived ? <StatusPill status="ARCHIVED" label="Project archived" className="status-archived" /> : null}
                     </p>
                     <p className="meta">{advance.project.client_name ? `Client: ${advance.project.client_name}` : 'Client not set'}</p>
                   </div>

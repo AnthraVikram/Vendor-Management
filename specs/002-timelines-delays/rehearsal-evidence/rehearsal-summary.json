@@ -1,0 +1,289 @@
+{
+ "pre_existing_tables_compared": 45,
+ "pre_existing_tables_changed_in_copy": {
+  "_prisma_migrations": {
+   "original": [
+    "9",
+    "426df2e3fe4cde7088e67b9b3f71cab0"
+   ],
+   "copy": [
+    "11",
+    "31f56f30e7dc4e2fb5603163e7838f4c"
+   ]
+  }
+ },
+ "legacy_items": [
+  [
+   "MILESTONE",
+   "f",
+   "NONE",
+   "1"
+  ],
+  [
+   "MILESTONE",
+   "f",
+   "VENDOR",
+   "1"
+  ],
+  [
+   "MILESTONE",
+   "f",
+   "FIRM_TEAM",
+   "1"
+  ],
+  [
+   "ACTIVITY",
+   "f",
+   "NONE",
+   "2"
+  ],
+  [
+   "ACTIVITY",
+   "f",
+   "VENDOR",
+   "5"
+  ],
+  [
+   "ACTIVITY",
+   "f",
+   "FIRM_TEAM",
+   "1"
+  ]
+ ],
+ "milestones": [
+  [
+   "NONE",
+   "1"
+  ],
+  [
+   "FIRM_TEAM",
+   "1"
+  ],
+  [
+   "VENDORS",
+   "6"
+  ]
+ ],
+ "milestones_from_legacy_milestones": "3",
+ "milestones_from_vendor_activities": "5",
+ "milestone_vendors": "6",
+ "tasks": [
+  [
+   "in milestone",
+   "NOT_STARTED",
+   "2"
+  ],
+  [
+   "in milestone",
+   "IN_PROGRESS",
+   "2"
+  ],
+  [
+   "in milestone",
+   "DONE",
+   "1"
+  ],
+  [
+   "standalone",
+   "NOT_STARTED",
+   "1"
+  ],
+  [
+   "standalone",
+   "IN_PROGRESS",
+   "1"
+  ],
+  [
+   "standalone",
+   "DONE",
+   "1"
+  ]
+ ],
+ "task_status_changes": [
+  [
+   "MIGRATED",
+   "true",
+   "8"
+  ]
+ ],
+ "milestone_status_changes": "0",
+ "unconverted_active_items": "0",
+ "converted_archived_items": "0",
+ "schedules": [
+  [
+   "false",
+   "false",
+   "1"
+  ],
+  [
+   "false",
+   "true",
+   "2"
+  ]
+ ],
+ "flags": [
+  [
+   "WORK_SCHEDULE",
+   "No activity on this project names this vendor, so the schedule could not be linked to a milestone.",
+   "Studio Fit-out · Wardrobes (Mehta Carpentry, 2026-11-03)"
+  ]
+ ],
+ "conversions": [
+  [
+   "Hill Villa",
+   "ACTIVITY",
+   "Exterior painting",
+   "false",
+   "Exterior painting",
+   "Exterior painting",
+   "DONE",
+   "Iyer Painters"
+  ],
+  [
+   "Hill Villa",
+   "MILESTONE",
+   "Final electrical inspection",
+   "false",
+   "Final electrical inspection",
+   "",
+   "",
+   "Rao Electrical"
+  ],
+  [
+   "Lake House",
+   "ACTIVITY",
+   "Demolition",
+   "false",
+   "",
+   "Demolition",
+   "DONE",
+   ""
+  ],
+  [
+   "Lake House",
+   "ACTIVITY",
+   "Kitchen joinery",
+   "false",
+   "Kitchen joinery",
+   "Kitchen joinery",
+   "IN_PROGRESS",
+   "Mehta Carpentry"
+  ],
+  [
+   "Lake House",
+   "MILESTONE",
+   "Site measurement sign-off",
+   "false",
+   "Site measurement sign-off",
+   "",
+   "",
+   ""
+  ],
+  [
+   "Lake House",
+   "MILESTONE",
+   "Client walkthrough",
+   "false",
+   "Client walkthrough",
+   "",
+   "",
+   ""
+  ],
+  [
+   "Lake House",
+   "ACTIVITY",
+   "Bathroom plumbing",
+   "false",
+   "Bathroom plumbing",
+   "Bathroom plumbing",
+   "IN_PROGRESS",
+   "Patel Plumbing Works"
+  ],
+  [
+   "Lake House",
+   "ACTIVITY",
+   "Material selection",
+   "false",
+   "",
+   "Material selection",
+   "NOT_STARTED",
+   ""
+  ],
+  [
+   "Lake House",
+   "ACTIVITY",
+   "Ceiling wiring",
+   "false",
+   "",
+   "Ceiling wiring",
+   "IN_PROGRESS",
+   ""
+  ],
+  [
+   "Lake House",
+   "ACTIVITY",
+   "Lighting layout",
+   "false",
+   "Lighting layout",
+   "Lighting layout",
+   "NOT_STARTED",
+   "Rao Electrical"
+  ],
+  [
+   "Riverside Clinic",
+   "ACTIVITY",
+   "Clinic false ceiling",
+   "false",
+   "Clinic false ceiling",
+   "Clinic false ceiling",
+   "NOT_STARTED",
+   "Khan Ceiling Systems"
+  ]
+ ],
+ "derived_milestone_status": [
+  [
+   "Bathroom plumbing",
+   "IN_PROGRESS",
+   "0 of 1"
+  ],
+  [
+   "Client walkthrough",
+   "NOT_STARTED",
+   "0 of 0"
+  ],
+  [
+   "Clinic false ceiling",
+   "NOT_STARTED",
+   "0 of 1"
+  ],
+  [
+   "Exterior painting",
+   "COMPLETED",
+   "1 of 1"
+  ],
+  [
+   "Final electrical inspection",
+   "NOT_STARTED",
+   "0 of 0"
+  ],
+  [
+   "Kitchen joinery",
+   "IN_PROGRESS",
+   "0 of 1"
+  ],
+  [
+   "Lighting layout",
+   "NOT_STARTED",
+   "0 of 1"
+  ],
+  [
+   "Site measurement sign-off",
+   "NOT_STARTED",
+   "0 of 0"
+  ]
+ ],
+ "idempotency_rerun": {
+  "tables_checked": 10,
+  "changed": {}
+ }
+}

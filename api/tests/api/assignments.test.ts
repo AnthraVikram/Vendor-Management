@@ -296,12 +296,18 @@ describe('past assignments (US4, FR-013)', () => {
     const vendor = await createVendor(admin.id, { name: 'Sharma Interiors', phone: '9000000400', categoryId: carpentry.id });
     const link = await assigned(session, project.id, vendor.id, { role_on_project: 'Carpentry', scope_of_work: 'Wardrobes', note: 'North wing' });
     const item = await createTimelineItem(admin.id, { projectId: project.id, name: 'Wardrobes', deadline: dayOffset(5), responsibleVendorId: vendor.id });
+    const itemBefore = await prisma.timelineItem.findUniqueOrThrow({ where: { id: item.id } });
+    // VM-002 T021 supersedes the former assertion that removal cleared the legacy item (cleared_timeline_item_ids):
+    // removal now ends the vendor's milestone responsibility and leaves legacy items unchanged (FR-007).
+    const milestone = await session.client.post(`/api/projects/${project.id}/milestones`).send({ name: 'Wardrobes' });
+    await session.client.put(`/api/milestones/${milestone.body.id}/responsibility`).send({ kind: 'VENDORS', vendor_ids: [vendor.id] });
 
     const removed = await session.client.delete(`/api/links/${link.id}`);
     expect(removed.status).toBe(200);
     expect(removed.body.removed_by).toEqual({ id: admin.id, name: 'Asha Admin' });
     expect(Number.isNaN(Date.parse(removed.body.removed_at))).toBe(false);
-    expect(removed.body.cleared_timeline_item_ids).toEqual([item.id]);
+    expect(removed.body.cleared_milestone_ids).toEqual([milestone.body.id]);
+    expect(await prisma.timelineItem.findUniqueOrThrow({ where: { id: item.id } })).toEqual(itemBefore);
 
     const row = await prisma.vendorProjectLink.findUniqueOrThrow({ where: { id: link.id } });
     expect(row.removedAt).not.toBeNull();

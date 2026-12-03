@@ -379,6 +379,71 @@ export async function seed(prisma: PrismaClient): Promise<void> {
     });
   }
 
+  // VM-002 T034 (VM-PILOT-FR-002): milestones and tasks on Lake House: a completed milestone, an overdue milestone with
+  // several vendors, an upcoming one, an empty undated one, standalone tasks, a milestone schedule and task-status
+  // history. Found again by project and name, so a second run adds nothing. The legacy timeline items above stay as
+  // sample earlier records: until VM-004 moves its figures to milestones, its dashboard and assignment statuses read them.
+  type SampleStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'DONE';
+  async function sampleMilestone(input: { name: string; target: number | null; kind: 'NONE' | 'FIRM_TEAM' | 'VENDORS'; vendorIds?: string[]; tasks: [string, SampleStatus][] }) {
+    const existing = await prisma.milestone.findFirst({ where: { projectId: lake.id, name: input.name } });
+    if (existing) return existing;
+    const milestone = await prisma.milestone.create({
+      data: {
+        projectId: lake.id,
+        name: input.name,
+        targetDate: input.target === null ? null : toDateColumn(addDays(today, input.target)),
+        responsibleKind: input.kind,
+        ...stampCreate(office.id),
+        vendors: { create: (input.vendorIds ?? []).map((vendorId) => ({ vendorId, ...stampCreate(office.id) })) },
+      },
+    });
+    for (const [name, status] of input.tasks) await sampleTask(name, status, milestone.id);
+    return milestone;
+  }
+  async function sampleTask(name: string, status: SampleStatus, milestoneId: string | null) {
+    const existing = await prisma.task.findFirst({ where: { projectId: lake.id, name } });
+    if (existing) return existing;
+    const task = await prisma.task.create({ data: { projectId: lake.id, milestoneId, name, status, ...stampCreate(office.id) } });
+    // Each step a staff member took, oldest first (FR-016): Not Started, then In Progress, then Done.
+    const steps: SampleStatus[] = status === 'DONE' ? ['IN_PROGRESS', 'DONE'] : status === 'IN_PROGRESS' ? ['IN_PROGRESS'] : [];
+    let previous: SampleStatus = 'NOT_STARTED';
+    for (const [index, next] of steps.entries()) {
+      await prisma.taskStatusChange.create({
+        data: { taskId: task.id, oldStatus: previous, newStatus: next, source: 'STAFF', createdAt: indiaNoon(-(steps.length - index) * 3), ...stampCreate(office.id) },
+      });
+      previous = next;
+    }
+    return task;
+  }
+
+  await sampleMilestone({ name: 'Civil works', target: -30, kind: 'VENDORS', vendorIds: [mehta.id], tasks: [['Demolition and debris removal', 'DONE'], ['Wall plastering', 'DONE']] });
+  const electricalMilestone = await sampleMilestone({
+    name: 'Electrical and plumbing',
+    target: -5,
+    kind: 'VENDORS',
+    vendorIds: [rao.id, patel.id],
+    tasks: [['Concealed wiring, first floor', 'IN_PROGRESS'], ['Fix bathroom fittings', 'NOT_STARTED'], ['Ground floor wiring', 'DONE']],
+  });
+  await sampleMilestone({ name: 'Modular kitchen installation', target: 12, kind: 'VENDORS', vendorIds: [mehta.id], tasks: [['Kitchen cabinet fitting', 'NOT_STARTED'], ['Countertop template', 'NOT_STARTED']] });
+  await sampleMilestone({ name: 'Handover', target: null, kind: 'FIRM_TEAM', tasks: [] });
+  await sampleTask('Arrange site cleaning', 'NOT_STARTED', null);
+  await sampleTask('Confirm utility access', 'DONE', null);
+  if (!(await prisma.workSchedule.findFirst({ where: { projectId: lake.id, task: 'Wall chasing for conduits' } }))) {
+    await prisma.workSchedule.create({
+      data: {
+        vendorId: rao.id,
+        projectId: lake.id,
+        milestoneId: electricalMilestone.id,
+        task: 'Wall chasing for conduits',
+        workDate: toDateColumn(addDays(today, 2)),
+        startTime: '09:00',
+        endTime: '13:00',
+        requiredTeamSize: 3,
+        ...stampCreate(office.id),
+      },
+    });
+  }
+
   // Client advances (data-model.md, Seed additions). Found again by project, amount, and a fixed seed
   // reference, so rerunning the seed on a later day does not add rows even though dates are relative.
   const lastMonth = addDays(currentMonthInIndia().start, -10);

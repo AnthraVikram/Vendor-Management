@@ -1,36 +1,28 @@
-# Specification Quality Checklist: Timelines and Delays
+# Specification Quality Checklist: 002-timelines-delays
 
-**Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-10-28
-**Feature**: [spec.md](../spec.md)
+**Created**: 2026-11-24 | **Revised**: 2026-11-30 | **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
-- [x] No implementation details (languages, frameworks, APIs)
 - [x] Focused on user value and business needs
-- [x] Written for non-technical stakeholders
-- [x] All mandatory sections completed
+- [x] Written for non-technical readers; technical detail is in the plan and contracts
+- [x] Mandatory sections completed
 
 ## Requirement Completeness
 
-- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] No NEEDS CLARIFICATION markers remain
 - [x] Requirements are testable and unambiguous
+- [x] Scope is bounded; dependencies and assumptions identified
+- [x] Acceptance scenarios and edge cases are complete
 - [x] Success criteria are measurable
-- [x] Success criteria are technology-agnostic (no implementation details)
-- [x] All acceptance scenarios are defined
-- [x] Edge cases are identified
-- [x] Scope is clearly bounded
-- [x] Dependencies and assumptions identified
 
 ## Feature Readiness
 
-- [x] All functional requirements have clear acceptance criteria
-- [x] User scenarios cover primary flows
-- [x] Feature meets measurable outcomes defined in Success Criteria
-- [x] No implementation details leak into specification
+- [x] Ready for planning
 
 ## Notes
 
-- Revised 2026-10-28 to the simplest version at the user's request. The earlier draft's 11 open questions are now answered with the simplest option each, listed in the spec's Assumptions table.
-- Constitution Principle I says an agent must not choose a default for a product question. Clarification session 2026-10-28 recorded twenty-one product-owner decisions, listed in the spec's Clarifications section. Every row in the Assumptions table is now Confirmed, except closing delays and issues, which is Fixed by PRD: it follows from the PRD Phase 2 split and constitution Principle VI, and changes only if `docs/prd.md` changes. No row remains Proposed.
-- Not closing delays and issues keeps the spec inside PRD Phase 1, so no PRD change is needed under Principle VI.
+- Status: approved by the Product Owner (version 1.0). Pilot module. Aligned with the current governing versions, PRD v1.3 and Constitution v2.2.1 (SET-15, SET-16, SET-20), the decisions log through SET-20, and the 2026-11-30 audit corrections.
+- Planned on 2026-11-30: plan.md, research.md, data-model.md, quickstart.md and contracts/. tasks.md generated on 2026-12-01 by the task workflow; awaiting Product Owner approval before implementation.
+- The legacy timeline migration is fully decided (Section 16.1; SET-13, DEC-23).
+- Ticks are the author's review of the specification as it stands on 2026-11-30.

@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 
-// Feature 005 FR-041 (T011): every text and control colour pair in the design meets WCAG 2.1 AA. Vitest does not
-// load CSS, so this reads the tokens from the stylesheet itself.
+// Feature 005 FR-041 (T011), VM-005-FR-024 (T005): every text and control colour pair in the design meets WCAG AA.
+// Vitest does not load CSS, so this reads the tokens from the stylesheet itself.
 const css = readFileSync('src/styles.css', 'utf8');
 const root = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')));
 
@@ -31,13 +31,18 @@ const TEXT_PAIRS: [string, string][] = [
   ['text-dim', 'surface'],
   ['on-accent', 'accent'],
   ['on-accent', 'accent-strong'],
+  // VM-005-FR-001: primary buttons are near-black with white text.
+  ['on-primary', 'primary'],
+  ['on-primary', 'primary-hover'],
   ['nav-text', 'nav-bg'],
   ['nav-text-muted', 'nav-bg'],
   ['success-fg', 'success-bg'],
   ['warning-fg', 'warning-bg'],
   ['danger-fg', 'danger-bg'],
   ['info-fg', 'info-bg'],
-  ['completed-fg', 'completed-bg'],
+  // VM-005-FR-003 supersedes the purple "completed" family: Complete is green (success); Neutral and Under way are new.
+  ['neutral-fg', 'neutral-bg'],
+  ['underway-fg', 'underway-bg'],
   ['danger-fg', 'surface'],
   ['link', 'surface'],
 ];
@@ -47,6 +52,8 @@ const NON_TEXT_PAIRS: [string, string][] = [
   ['input-border', 'surface'],
   ['focus', 'surface'],
   ['accent', 'nav-bg'],
+  ['primary', 'surface'],
+  ['primary', 'bg'],
 ];
 
 describe('light visual system contrast (FR-041)', () => {
@@ -58,9 +65,13 @@ describe('light visual system contrast (FR-041)', () => {
     expect(ratio(token(fg), token(bg))).toBeGreaterThanOrEqual(3);
   });
 
-  it('uses white surfaces and black text (FR-033)', () => {
+  it('uses white cards on a warm off-white page, with black text (VM-005-FR-001)', () => {
     expect(token('surface').toLowerCase()).toBe('#ffffff');
+    const [r, , b] = [1, 3, 5].map((i) => parseInt(token('bg').slice(i, i + 2), 16));
+    expect(r).toBeGreaterThan(b); // warm: more red than blue
+    expect(luminance(token('bg'))).toBeGreaterThan(0.9);
+    expect(luminance(token('primary'))).toBeLessThan(0.02);
     expect(luminance(token('text'))).toBeLessThan(0.02);
-    expect(token('accent').toLowerCase()).toBe('#facc15');
+    expect(token('accent').toLowerCase()).toBe('#f5c400'); // the screenshots' yellow (R-08, SET-26)
   });
 });

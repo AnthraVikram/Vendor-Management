@@ -1,0 +1,16 @@
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "vendor", schema "public" at "localhost:5432"
+
+11 migrations found in prisma/migrations
+
+Applying migration `20261203120000_milestones_tasks`
+Applying migration `20261203120100_legacy_timeline_to_milestones`
+
+The following migration(s) have been applied:
+
+migrations/
+      
+All migrations have been successfully applied.
