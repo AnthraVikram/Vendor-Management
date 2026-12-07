@@ -39,7 +39,7 @@ Every replaced test is named in the pull request with the requirement that super
 | Three panels: same height, same width, aligned tops and bottoms | 1150, 1280, 1440 | Bounding boxes equal to the pixel (SC-006) |
 | Panels stacked, each at its fixed height | 768 (380 px), 390 (360 px) | Heights equal; order kept |
 | No visible scrollbar or track | all | Computed `scrollbar-width: none`; screenshot shows no bar |
-| Scrolling by wheel, keyboard (Tab to viewport, arrows, Page Down, End) and touch | all | Viewport scrolls; next page loads; no page jump |
+| Scrolling by wheel, keyboard (Tab to viewport, arrows, Page Down, End) and touch | all | Viewport scrolls; next page loads; no page jump. Touch: emulated touch screen at 375 and 390 px (T039), not a real device |
 | Failed page, Retry, end of list | 1150 | Rows kept; other panels unaffected; end row shown |
 | No horizontal page scroll | 390, 768, 1150 | `scrollWidth` equals viewport width |
 | Vendor workspace: select, reload, back | 1150 | Address and right side follow the selection |
@@ -49,6 +49,32 @@ Every replaced test is named in the pull request with the requirement that super
 - Screen reader pass (NVDA with Chrome or Firefox) on the three panels: region names, loading, failure and end-of-list announcements, every row reachable.
 - Reduced motion: no fade animation.
 - VM-005 T020 (full manual accessibility review) stays open and is not closed by this module.
+
+### 4.1 Screen-reader checklist for the three dashboard panels (T037; prepared 2026-12-07, NOT yet carried out)
+
+Status: **open**. Nothing below has been checked; tick each line only when a person has done it.
+
+**Set-up**: NVDA (current) with Chrome or Firefox on Windows; a dashboard where each panel has more than 10 records (so a second page exists); browser window at least 1150 px wide, then repeat steps 1 to 8 at 390 px. Note the screen reader, browser and versions below.
+
+For each panel (Recent delays and coordination issues, Recent activity, Recently updated projects):
+
+1. [ ] **Find it**: press H through the page; the three panel headings are announced in that order after "Latest across the firm".
+2. [ ] **Reach it**: Tab from the milestone groups; the list is announced as "<panel name>, scrollable list, region", and a visible yellow focus ring appears on it.
+3. [ ] **Rows**: Tab moves through every row link in order, each announced by its name (delay or issue text, activity target, or project name); Shift+Tab goes back.
+4. [ ] **Scroll on its own**: with the list focused, Down arrow, Page Down and End scroll only this list; the other two panels do not move or change.
+5. [ ] **Load more**: Tab to the last row (or press End). "Loading more" is announced, then "10 more loaded" (or the number added); focus stays on the same row and the rows above do not move.
+6. [ ] **End of list**: keep going until "… That's everything" is announced and shown; no further loading happens.
+7. [ ] **Empty**: with a panel that has no records, its empty sentence is read (for example "No delays or coordination issues yet").
+8. [ ] **Failure** (development set-up only, for example by stopping the API between pages): "Couldn't load more" is announced; the Retry button is reachable by Tab and, once pressed, loads the page; rows already shown stay.
+9. [ ] **Browse mode**: in NVDA browse mode the rows read in order with their links, dates and "Recorded by" lines, with no stray or duplicated text.
+10. [ ] **No Load more button**: no button named "Load more" exists in any panel.
+11. [ ] **Real phone** (optional, not yet done): on a touch phone with TalkBack or VoiceOver, a swipe inside a panel scrolls only that panel, loads more at its end, and at the end the page carries on scrolling. The automated touch checks (T039) are emulated, not a real device.
+
+| Panel | Steps passed | Steps failed (with notes) | Tester | Date | Screen reader and browser |
+|---|---|---|---|---|---|
+| Recent delays and coordination issues | | | | | |
+| Recent activity | | | | | |
+| Recently updated projects | | | | | |
 
 ## 5. Migrated data (T020)
 
@@ -72,4 +98,7 @@ Every replaced test is named in the pull request with the requirement that super
 - **Web** (Vitest): new `feed-panel.test.tsx`, `vendor-workspace.test.tsx`; dashboard, overview, tiles and fixture tests replaced by name (SC-005).
 - **Browser** (Playwright, `e2e/vm004.e2e.ts`): three panels 420 px tall with equal widths and aligned tops at 1150, 1280 and 1440 px; 380 px at 768 and 360 px at 390, stacked; no scrollbar or gutter; wheel and End-key paging to the end with the other panels untouched; failed page and Retry; vendor workspace selection, address and back; no sideways scroll. Automated WCAG 2.2 A and AA checks pass on every page.
 - **Images** for the side-by-side review: `visual/vm004-{dashboard,vendor-workspace,project-overview}-{1150,768,390}.png`, captured from the built app with illustrative data (`e2e/vm004-capture.e2e.ts`, run with `CAPTURE_DIR`).
+- **Intermittent web test (found and fixed 2026-12-07)**: `web/tests/feed-panel.test.tsx` › "loads the next page by cursor when the end is reached…" failed intermittently with `TypeError: Cannot read properties of undefined (reading 'callback')` (`reachEnd`, line 26): the test fired the end-of-list observer as soon as the second page rendered, before the panel's effect had created the next one. Before the fix: full suite 2 failures in 15 runs, the file alone 2 in 30. Fix (test only, every assertion kept): `reachEnd` now waits for a live observer before firing it. After the fix: the file alone 40 of 40 runs passed; the full web suite 20 of 20 runs passed. The failure of the very first unexplained run could not be identified from logs (its output and Vitest's result cache were overwritten); the reproduced failure is the one above.
+- **Converge (T023, 2026-12-07)**: outcome tasks_appended, Phase 11 T035 to T040. T035, T036 (by decision SET-34), T038, T039 and T040 done; T037 open.
+- **Final results (2026-12-07)**: lint clean; API and web typechecks clean; API 103 files, 762 tests passing (guarded test database); web 56 files, 468 passing, 1 skipped (as before), 20 consecutive full runs with no failure; scripts 44 passing; Playwright 183 passing, including the touch checks (T039, repeated 3 times: 12 of 12) and the automated WCAG 2.2 A and AA checks.
 - **Still open**: Product Owner sign-off of the images against the approved mock-ups (T026); the manual screen-reader pass of the panels (section 4); VM-005 T020.
