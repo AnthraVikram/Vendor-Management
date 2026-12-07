@@ -168,6 +168,10 @@ New, additive routes under the existing dashboard router, all three roles, activ
 - `GET /api/dashboard/overview` stops returning `recently_updated` and `recent_activity` (the panels own them) and keeps counts and progress; the tests that read those arrays are replaced by name (Regression). `GET /api/dashboard` loses Missing update as already planned and its recent delays and issues move to the feed.
 - **Database**: existing tables and orderings are enough; no table, column or migration. Query plans are checked with `EXPLAIN` in the guarded test database at 200 active projects (T022). If an index were ever needed it would be a reviewed migration needing the Product Owner's approval, and it is not expected at pilot volume.
 
+### Project list layout (SET-35, approved 2026-12-07)
+
+`web/src/pages/projects.tsx` shows the VM-001 directory figures (FR-031) in 8 columns from 1150 pixels (Project with the site beneath, Client, Status, Dates, Vendors, Progress, Health, Milestones) and as labelled cards below 1150 pixels, two per row from 701 pixels and one on phones (`.project-table` rules in `web/src/styles.css`). The table keeps its column headings for screen readers in both layouts; every cell carries its `data-label`. Checked by `web/tests/projects-list.test.tsx` and `web/e2e/vm004.e2e.ts` (fit at 1440, 1280 and 1150; cards at 768, 390 and 375; no sideways scroll).
+
 ### Charts (FR-035)
 
 Drawn with HTML and CSS stacked bars in a new `web/src/ui/segment-bar.tsx`: no chart library (constitution II, no new dependency). Each segment is a link to the list it counts, carries its number as visible text and an accessible name, and uses VM-005 status colours plus text, never colour alone. Charts read the same response fields as the counts (no second calculation).
