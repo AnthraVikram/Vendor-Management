@@ -11,6 +11,9 @@ const v = (id: string, name: string) => ({ id, name, archived: false });
 const lake = p('p1', 'Lakeside villa, Whitefield');
 const sve = v('v1', 'Sri Venkateshwara Electricals & Automation');
 const aqua = v('v2', 'AquaFix Plumbing');
+// T035: an archived vendor still responsible for milestones, so the Archived labels show in the captures.
+const clearview = { ...v('v3', 'ClearView Glass'), archived: true };
+const volt = { ...v('v7', 'Volt Automation'), archived: true };
 
 const milestone = (id: string, name: string, project: { id: string; name: string }, target: string | null, group: string | null, status: string, done: number, total: number, overdue: number | null, responsible: { kind: string; vendors: typeof sve[]; label: string }) =>
   ({ id, name, target_date: target, status, progress: { done, total, percent: total ? Math.round((done / total) * 100) : 0 }, overdue_days: overdue, group, project, responsible, last_task_change_at: null });
@@ -22,7 +25,7 @@ const dashboard = {
   milestones: [
     milestone('m1', 'Electrical, plumbing', lake, '2026-11-21', 'OVERDUE', 'IN_PROGRESS', 3, 5, 12, vendors(aqua, sve)),
     milestone('m2', 'False ceiling', p('p2', 'Hebbal apartment interiors'), '2026-11-24', 'OVERDUE', 'IN_PROGRESS', 1, 4, 9, firm),
-    milestone('m3', 'Glass partitions, levels 3 and 4', p('p3', 'Koramangala office fit-out'), '2026-11-28', 'OVERDUE', 'IN_PROGRESS', 2, 6, 5, vendors(v('v3', 'ClearView Glass'))),
+    milestone('m3', 'Glass partitions, levels 3 and 4', p('p3', 'Koramangala office fit-out'), '2026-11-28', 'OVERDUE', 'IN_PROGRESS', 2, 6, 5, vendors(clearview)),
     milestone('m4', 'Kitchen layout approval and appliance schedule sign-off', p('p4', 'Jayanagar penthouse'), '2026-12-02', 'OVERDUE', 'IN_PROGRESS', 1, 2, 1, firm),
     milestone('m5', 'Site measurement sign-off', lake, '2026-12-03', 'DUE_TODAY', 'IN_PROGRESS', 0, 1, null, firm),
     milestone('m6', 'Modular kitchen', lake, '2026-12-08', 'COMING_SOON', 'IN_PROGRESS', 2, 6, null, vendors(v('v4', 'Modular Works'))),
@@ -44,7 +47,7 @@ const overview = {
 const texts = ['Fittings delivery slipped to 9 Dec; supplier short of 25 mm conduit', 'Plumbing stack and electrical riser clash in the utility shaft', 'Gypsum board out of stock at the Hebbal depot', 'Glass panel sizes need re-measuring after the column cladding', 'Client travelling until 8 Dec; layout sign-off on hold'];
 const feeds: Record<string, (i: number) => unknown> = {
   'delays-issues': (i) => ({ kind: i % 2 ? 'COORDINATION_ISSUE' : 'DELAY', id: `d${i}`, text: texts[i % texts.length], project: lake, level: i % 3 ? 'MILESTONE' : 'PROJECT', milestone: i % 3 ? { id: 'm1', name: 'Electrical, plumbing' } : null, task: null, vendors: i % 2 ? [aqua, sve] : [], earlier_record: null, created_at: t(i * 95), created_by: { id: 'u1', name: ['Anita Rao', 'Ravi Kumar', 'Asha Menon'][i % 3] } }),
-  activity: (i) => ({ id: `h${i}`, action: ['EDITED', 'LINKED', 'CREATED', 'SECTION_ASSIGNED'][i % 4], target: i % 3 ? { kind: 'project', ...lake } : { kind: 'vendor', id: 'v4', name: 'Modular Works' }, changes: {}, details: {}, created_at: t(i * 140), created_by: { id: 'u1', name: ['Anita Rao', 'Ravi Kumar', 'Prakash Shetty'][i % 3] } }),
+  activity: (i) => ({ id: `h${i}`, action: ['EDITED', 'ASSIGNED', 'CREATED', 'SECTION_ASSIGNED'][i % 4], target: i % 3 ? { kind: 'project', ...lake } : { kind: 'vendor', id: 'v4', name: 'Modular Works' }, changes: {}, details: {}, created_at: t(i * 140), created_by: { id: 'u1', name: ['Anita Rao', 'Ravi Kumar', 'Prakash Shetty'][i % 3] } }),
   'recently-updated': (i) => ({ id: `r${i}`, name: [lake.name, 'Hebbal apartment interiors', 'Prestige Lakeside Habitat — Clubhouse and Amenities Block', 'HSR duplex', 'Yelahanka farmhouse'][i % 5], status: 'ACTIVE', updated_at: t(i * 47), progress: { done: 19 - i, total: 38, percent: Math.round(((19 - i) / 38) * 100) }, health: i % 4 ? 'ONGOING' : 'DELAYED' }),
 };
 const project = {
@@ -53,7 +56,7 @@ const project = {
   upcoming: [
     { id: 'm1', name: 'Electrical, plumbing', target_date: '2026-11-21', status: 'IN_PROGRESS', progress: { done: 3, total: 5, percent: 60 }, overdue_days: 12, responsible_kind: 'VENDORS', vendors: [sve, aqua] },
     { id: 'm6', name: 'Modular kitchen', target_date: '2026-12-15', status: 'IN_PROGRESS', progress: { done: 2, total: 6, percent: 33 }, overdue_days: null, responsible_kind: 'VENDORS', vendors: [v('v4', 'Modular Works')] },
-    { id: 'm8', name: 'Lighting and automation', target_date: '2027-01-10', status: 'NOT_STARTED', progress: { done: 0, total: 4, percent: 0 }, overdue_days: null, responsible_kind: 'VENDORS', vendors: [sve] },
+    { id: 'm8', name: 'Lighting and automation', target_date: '2027-01-10', status: 'NOT_STARTED', progress: { done: 0, total: 4, percent: 0 }, overdue_days: null, responsible_kind: 'VENDORS', vendors: [sve, volt] },
     { id: 'm9', name: 'Landscaping and handover clean-up', target_date: '2027-02-12', status: 'NOT_STARTED', progress: { done: 0, total: 4, percent: 0 }, overdue_days: null, responsible_kind: 'FIRM_TEAM', vendors: [] },
   ],
   links: [], past_links: [], schedules: [], sections: [], removed_sections: [], sections_version: 'v1',
@@ -70,7 +73,7 @@ const directory = [sve, aqua, v('v3', 'ClearView Glass'), v('v4', 'Modular Works
 
 async function stub(page: Page) {
   await stubApi(page);
-  const fixed: Record<string, unknown> = { '/api/dashboard': dashboard, '/api/dashboard/summary': summary, '/api/dashboard/overview': overview, '/api/projects/p1': project, '/api/vendors/v1': vendorProfile, '/api/vendors': directory };
+  const fixed: Record<string, unknown> = { '/api/dashboard': dashboard, '/api/dashboard/summary': summary, '/api/dashboard/overview': overview, '/api/projects/p1': project, '/api/vendors/v1': vendorProfile, '/api/vendors': directory, '/api/projects': projectList };
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
     const feed = url.pathname.match(/^\/api\/dashboard\/feeds\/(.+)$/);
@@ -83,10 +86,23 @@ async function stub(page: Page) {
   });
 }
 
+// T038: the project list's "Target date" column (earliest open milestone target date).
+const projectList = [
+  [lake.name, 'Mr and Mrs Rao', 'Whitefield, Bengaluru', 'ACTIVE', 'DELAYED', 19, 38, 1, '2026-11-21', 8],
+  ['Hebbal apartment interiors', 'Iyer family', 'Hebbal, Bengaluru', 'ACTIVE', 'ONGOING', 4, 10, 1, '2026-11-24', 4],
+  ['Koramangala office fit-out', 'Northstar Tech', 'Koramangala, Bengaluru', 'ACTIVE', 'ONGOING', 3, 20, 1, '2026-11-28', 5],
+  ['JP Nagar residence', 'Kiran Rao', 'JP Nagar, Bengaluru', 'PLANNED', 'ONGOING', 0, 6, 0, '2026-12-18', 2],
+  ['Indiranagar café', 'Café Mosaic', 'Indiranagar, Bengaluru', 'COMPLETED', 'COMPLETED', 14, 14, 0, null, 3],
+].map(([name, client, site, status, health, done, total, overdue, next, vendorCount], i) => ({
+  id: `pl${i}`, name, client_name: client, site_location: site, status, archived: false, start_date: '2026-06-01', expected_completion_date: '2026-12-31',
+  vendor_count: vendorCount, progress: { done, total, percent: (total as number) ? Math.round(((done as number) / (total as number)) * 100) : 0 }, health, overdue_count: overdue, next_deadline: next,
+}));
+
 const SHOTS = [
   { name: 'dashboard', hash: '/dashboard', ready: GREETING },
   { name: 'vendor-workspace', hash: '/vendors/v1', ready: sve.name },
   { name: 'project-overview', hash: '/projects/p1?tab=overview', ready: lake.name },
+  { name: 'project-list', hash: '/projects', ready: 'Projects' },
 ];
 
 test.describe('VM-004 capture for the side-by-side review (T025, T026)', () => {
@@ -100,6 +116,16 @@ test.describe('VM-004 capture for the side-by-side review (T025, T026)', () => {
         await expect(page.getByRole('heading', { level: 1, name: shot.ready })).toBeVisible();
         await page.waitForTimeout(500);
         await page.screenshot({ path: `${dir}/vm004-${shot.name}-${width}.png`, fullPage: true });
+        // T038: where the project table is wider than the screen, a second capture scrolls it to its last columns so the
+        // "Target date" column is in view.
+        if (shot.name === 'project-list') {
+          const wrap = page.locator('.table-wrap').first();
+          if ((await wrap.count()) > 0 && (await wrap.evaluate((element) => element.scrollWidth > element.clientWidth))) {
+            await wrap.evaluate((element) => element.scrollTo({ left: element.scrollWidth }));
+            await page.waitForTimeout(200);
+            await page.screenshot({ path: `${dir}/vm004-${shot.name}-${width}-scrolled-to-target-date.png`, fullPage: true });
+          }
+        }
       });
     }
   }

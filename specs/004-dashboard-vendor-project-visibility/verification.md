@@ -83,21 +83,24 @@ For each panel (Recent delays and coordination issues, Recent activity, Recently
 
 ## 6. Side-by-side sign-off (T026, FR-033 as clarified by SET-32)
 
-| Screen | Reference | 1150 | 768 | 390 | Signed off |
-|---|---|---|---|---|---|
-| Dashboard | T024-A, B, D, E | | | | |
-| Bottom panels and states | T024-C | | | | |
-| Vendor workspace | T024-F, G | | | | |
-| Project Overview tab | T024-H, J | | | | |
-| Project Vendors tab | T024-I | | | | |
-| Project header and side column | `123028`, SET-30 (unchanged) | | | | |
+**Status: open, not approved.** Captured 2026-12-07 from the built app after T035 and T038, with illustrative data (`web/e2e/vm004-capture.e2e.ts`, run with `CAPTURE_DIR`); the data includes archived vendors (ClearView Glass, Volt Automation) so the T035 Archived labels show. Folder: `specs/004-dashboard-vendor-project-visibility/visual/`.
+
+| Screen | Reference mock-up | 1150 px | 768 px | 390 px | What to look for | Signed off |
+|---|---|---|---|---|---|---|
+| Dashboard | T024-A, B, D, E | `vm004-dashboard-1150.png` | `vm004-dashboard-768.png` | `vm004-dashboard-390.png` | Archived label beside ClearView Glass on the "Glass partitions, levels 3 and 4" overdue row (T035) | |
+| Bottom panels | T024-C | (in the dashboard captures) | (same) | (same) | three equal panels, "Scroll for more" | |
+| Vendor workspace | T024-F, G | `vm004-vendor-workspace-1150.png` | `vm004-vendor-workspace-768.png` | `vm004-vendor-workspace-390.png` | pane with search, category, Active/Archived only (SET-34) | |
+| Project Overview tab | T024-H, J | `vm004-project-overview-1150.png` | `vm004-project-overview-768.png` | `vm004-project-overview-390.png` | Archived label beside Volt Automation on "Lighting and automation" (T035) | |
+| Project Vendors tab | T024-I | not captured | not captured | not captured | (covered by tests; capture on request) | |
+| Project list | no mock-up (VM-001 screen; T038 wording only) | `vm004-project-list-1150.png`, `vm004-project-list-1150-scrolled-to-target-date.png` | `vm004-project-list-768.png`, `vm004-project-list-768-scrolled-to-target-date.png` | `vm004-project-list-390.png` | "Target date" column (T038); at 1150 and 768 the table is wider than the screen, so the scrolled capture shows it | |
+| Project header and side column | `123028`, SET-30 (unchanged) | (in the Overview captures) | (same) | (same) | unchanged | |
 
 ## 7. Evidence (2026-12-07, local implementation)
 
 - **API** (guarded embedded test database, port 54329): 103 files, 762 tests, all passing, including the health filter and counts. Web: 56 files, 466 tests passing (1 skipped, as before). Scripts: 44. Playwright: 179. Lint and both typechecks clean. New: `dashboard-feeds.test.ts` (paging to the end, records added and projects changed between pages, ties, bad cursor, role visibility, SET-33 agreement with `GET /projects/:id`), `vm004-migrated-data.test.ts` (T020: VM-002 migration SQL replayed on legacy rows), performance at 200 active projects (T022: dashboard max 226 ms, overview 172 ms, each feed page 16 ms or less).
 - **Web** (Vitest): new `feed-panel.test.tsx`, `vendor-workspace.test.tsx`; dashboard, overview, tiles and fixture tests replaced by name (SC-005).
 - **Browser** (Playwright, `e2e/vm004.e2e.ts`): three panels 420 px tall with equal widths and aligned tops at 1150, 1280 and 1440 px; 380 px at 768 and 360 px at 390, stacked; no scrollbar or gutter; wheel and End-key paging to the end with the other panels untouched; failed page and Retry; vendor workspace selection, address and back; no sideways scroll. Automated WCAG 2.2 A and AA checks pass on every page.
-- **Images** for the side-by-side review: `visual/vm004-{dashboard,vendor-workspace,project-overview}-{1150,768,390}.png`, captured from the built app with illustrative data (`e2e/vm004-capture.e2e.ts`, run with `CAPTURE_DIR`).
+- **Images** for the side-by-side review: recaptured 2026-12-07 after T035 and T038; see the index in section 6.
 - **Intermittent web test (found and fixed 2026-12-07)**: `web/tests/feed-panel.test.tsx` › "loads the next page by cursor when the end is reached…" failed intermittently with `TypeError: Cannot read properties of undefined (reading 'callback')` (`reachEnd`, line 26): the test fired the end-of-list observer as soon as the second page rendered, before the panel's effect had created the next one. Before the fix: full suite 2 failures in 15 runs, the file alone 2 in 30. Fix (test only, every assertion kept): `reachEnd` now waits for a live observer before firing it. After the fix: the file alone 40 of 40 runs passed; the full web suite 20 of 20 runs passed. The failure of the very first unexplained run could not be identified from logs (its output and Vitest's result cache were overwritten); the reproduced failure is the one above.
 - **Converge (T023, 2026-12-07)**: outcome tasks_appended, Phase 11 T035 to T040. T035, T036 (by decision SET-34), T038, T039 and T040 done; T037 open.
 - **Final results (2026-12-07)**: lint clean; API and web typechecks clean; API 103 files, 762 tests passing (guarded test database); web 56 files, 468 passing, 1 skipped (as before), 20 consecutive full runs with no failure; scripts 44 passing; Playwright 183 passing, including the touch checks (T039, repeated 3 times: 12 of 12) and the automated WCAG 2.2 A and AA checks.
