@@ -210,11 +210,11 @@ export function Projects({
             <ViewSwitch view={prefs.view} active={counts.active} archived={counts.archived} onChange={(view) => changePrefs({ view })} />
             <label className={`filter-chip${hasOverdue ? ' is-selected' : ''}`}>
               <input type="checkbox" checked={hasOverdue} onChange={(event) => setHasOverdue(event.target.checked)} />
-              <span>Has overdue items</span>
+              <span>Has overdue milestones</span>
             </label>
             <label className={`filter-chip${dueWithinWeek ? ' is-selected' : ''}`}>
               <input type="checkbox" checked={dueWithinWeek} onChange={(event) => setDueWithinWeek(event.target.checked)} />
-              <span>Has items due in the next 7 days</span>
+              <span>Has milestones due in the next 7 days</span>
             </label>
           </div>
           <button type="submit" className="secondary">Apply filters</button>

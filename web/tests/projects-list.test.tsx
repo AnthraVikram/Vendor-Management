@@ -80,8 +80,10 @@ describe('project directory', () => {
     await screen.findByRole('table', { name: 'Projects' });
     const filters = within(screen.getByRole('form', { name: 'Project filters' }));
     await userEvent.type(filters.getByLabelText('Search projects'), 'mehta');
-    await userEvent.click(filters.getByLabelText('Has overdue items'));
-    await userEvent.click(filters.getByLabelText('Has items due in the next 7 days'));
+    // VM-004 (FR-031, VM-005-FR-039): the filters are about milestones, so they say so; behaviour unchanged.
+    expect(filters.queryByLabelText(/items/)).toBeNull();
+    await userEvent.click(filters.getByLabelText('Has overdue milestones'));
+    await userEvent.click(filters.getByLabelText('Has milestones due in the next 7 days'));
     await userEvent.click(screen.getByRole('radio', { name: /^Archived/ }));
     await userEvent.click(filters.getByRole('button', { name: 'Apply filters' }));
     expect(lastListQuery(fetchMock)).toEqual({ status: 'ACTIVE', q: 'mehta', has_overdue: 'true', due_within_7: 'true', view: 'archived', limit: '50' });

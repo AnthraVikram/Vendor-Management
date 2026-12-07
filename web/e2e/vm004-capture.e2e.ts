@@ -71,7 +71,8 @@ const vendorProfile = {
 };
 const directory = [sve, aqua, v('v3', 'ClearView Glass'), v('v4', 'Modular Works'), v('v5', 'Urban Paints'), v('v6', 'Zen Landscapes')].map((x, i) => ({ ...x, contact_person: null, phone: `9845${i}22110`, locations: ['Bengaluru'], availability: 'AVAILABLE', categories: [{ id: `c${i}`, name: ['Electrical', 'Plumbing', 'Glass', 'Carpentry', 'Painting', 'Landscaping'][i] }], project_count: i + 1 }));
 
-async function stub(page: Page) {
+async function stub(page: Page, options: { empty?: boolean; failFeed?: string } = {}) {
+  let failed = false;
   await stubApi(page);
   const fixed: Record<string, unknown> = { '/api/dashboard': dashboard, '/api/dashboard/summary': summary, '/api/dashboard/overview': overview, '/api/projects/p1': project, '/api/vendors/v1': vendorProfile, '/api/vendors': directory, '/api/projects': projectList };
   await page.route('**/api/**', (route) => {
@@ -79,6 +80,12 @@ async function stub(page: Page) {
     const feed = url.pathname.match(/^\/api\/dashboard\/feeds\/(.+)$/);
     if (feed) {
       const start = Number(url.searchParams.get('cursor') ?? '0');
+      if (options.empty) return route.fulfill({ json: { items: [], next_cursor: null } });
+      // The first request for a later page of `failFeed` fails once, so Retry can be tried (checklist step 8).
+      if (options.failFeed === feed[1] && start > 0 && !failed) {
+        failed = true;
+        return route.fulfill({ status: 500, json: { message: 'The action did not complete. Please try again.' } });
+      }
       const end = Math.min(start + 10, 24);
       return route.fulfill({ json: { items: Array.from({ length: end - start }, (_, k) => feeds[feed[1]](start + k)), next_cursor: end < 24 ? String(end) : null } });
     }
@@ -129,4 +136,23 @@ test.describe('VM-004 capture for the side-by-side review (T025, T026)', () => {
       });
     }
   }
+});
+
+// VM-004 T037: a review session for the manual NVDA checklist (verification.md section 4.1). It opens a visible
+// Chromium window with the same illustrative data (24 records in each panel, archived vendors) and stays open until the
+// window is closed; no server or database is used. Start it with:
+//   REVIEW_SESSION=1 npx playwright test e2e/vm004-capture.e2e.ts -g "review session" --headed --timeout=0
+// Options: REVIEW_EMPTY=1 for empty panels (step 7); REVIEW_FAIL=activity (or delays-issues, recently-updated) to fail
+// that panel's first later page once (step 8); REVIEW_WIDTH=390 for a phone width.
+test.describe('VM-004 NVDA review session (T037)', () => {
+  test.skip(!process.env.REVIEW_SESSION, 'set REVIEW_SESSION=1 to open the review session');
+  test('review session', async ({ page }) => {
+    test.setTimeout(0);
+    await page.setViewportSize({ width: Number(process.env.REVIEW_WIDTH ?? 1280), height: 900 });
+    await stub(page, { empty: process.env.REVIEW_EMPTY === '1', failFeed: process.env.REVIEW_FAIL });
+    await page.goto('/#/dashboard');
+    await expect(page.getByRole('heading', { level: 1, name: GREETING })).toBeVisible();
+    if (process.env.REVIEW_SMOKE) return; // used only to check the session opens
+    await page.waitForEvent('close', { timeout: 0 });
+  });
 });

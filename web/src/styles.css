@@ -1113,7 +1113,10 @@ ul.grid { list-style: none; margin: 0; padding: 0; }
   .list-controls { width: 100%; }
   /* Board 8: chips keep their own width in one row that scrolls sideways inside itself; the page never does. */
   .filter-form button, .view-switch { width: auto; }
-  .chip-row { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; margin: 0 -0.875rem; padding: 0 0.875rem 0.25rem; }
+  /* min-width: 0 (on the row and its filter row) lets the chips scroll inside themselves instead of widening the page
+     when a chip label is long (VM-005-FR-026). */
+  .filter-row, .filter-form { min-width: 0; }
+  .chip-row { flex-basis: 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; margin: 0 -0.875rem; padding: 0 0.875rem 0.25rem; }
   .chip-row .view-switch { flex-wrap: nowrap; }
   .filters { grid-template-columns: 1fr; }
   .dashboard { grid-template-columns: minmax(0, 1fr); }
