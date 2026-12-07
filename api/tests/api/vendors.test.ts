@@ -250,6 +250,30 @@ describe('vendors', () => {
     const ownEdit = await session.client.patch(`/api/vendors/${ownPair.body.id}`).send(vendor({ name: 'Own pair', phone: '97777-88888', alternate_phone: '97777 88888' }));
     expect(ownEdit.status).toBe(200);
   });
+
+  // VM-003 T003 (VM-003-FR-011): the vendor form compares with archived vendors too.
+  it('compares phone, alternate phone and GSTIN with archived vendors in the vendor form (VM-003-FR-011)', async () => {
+    await createUser({ email: 'admin@example.com' });
+    const session = await signIn('admin@example.com');
+    const category = await session.client.post('/api/categories').send({ name: 'Tiles' });
+    const vendor = (body: Record<string, unknown>): Record<string, unknown> => ({ category_ids: [category.body.id], ...body });
+    const archived = await session.client
+      .post('/api/vendors')
+      .send(vendor({ name: 'Archived Co', phone: '98000 00001', alternate_phone: '98000 00002', gst_registered: true, gstin: '22AAAAA0000A1Z5' }));
+    expect(archived.status).toBe(201);
+    expect((await session.client.post(`/api/vendors/${archived.body.id}/archive`)).status).toBe(200);
+
+    for (const body of [vendor({ name: 'Same phone', phone: '98000-00001' }), vendor({ name: 'Their alternate', phone: '98000-00002' })]) {
+      const refused = await session.client.post('/api/vendors').send(body);
+      expect(refused.status, String(body.name)).toBe(409);
+      expect(refused.body).toMatchObject({ code: 'PHONE_IN_USE', matches: [{ id: archived.body.id, name: 'Archived Co' }] });
+      expect((await session.client.post('/api/vendors').send({ ...body, confirm_duplicate_phone: true })).status).toBe(201);
+    }
+
+    const gstin = await session.client.post('/api/vendors').send(vendor({ name: 'Same GSTIN', phone: '98000 00003', gst_registered: true, gstin: '22AAAAA0000A1Z5' }));
+    expect(gstin.status).toBe(409);
+    expect((await session.client.post('/api/vendors').send(vendor({ name: 'Same GSTIN', phone: '98000 00003', gst_registered: true, gstin: '22AAAAA0000A1Z5', confirm_duplicate_phone: true }))).status).toBe(409);
+  });
 });
 
 // Feature 004 US2: the directory list shows project counts, and the linked-project filter ignores past assignments.

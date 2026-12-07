@@ -17,6 +17,7 @@ import {
   setRevisionStatus,
   signIn,
 } from '../helpers';
+import { pdfBuffer } from '../fixtures/files';
 
 // Feature 006 attachments (T019): FR-041 to FR-042f, FR-010, FR-007, FR-008, OQ-36 to OQ-40.
 type Session = Awaited<ReturnType<typeof signIn>>;
@@ -227,6 +228,33 @@ describe('financial attachments', () => {
     const listed = view.body.receipts[0].attachments[0];
     expect(listed.document).toMatchObject({ id: document.id, archived: true });
     expect(listed.current).toBe(true);
+  });
+
+  // VM-003 T004 (VM-003-FR-016): archiving through the document route keeps the file openable and the financial record untouched.
+  it('keeps a document archived through its own route attached and openable, and leaves the advance and its total unchanged (VM-003-FR-016)', async () => {
+    const { project, asAdmin, asOffice } = await setup();
+    const uploaded = await asAdmin.client
+      .post(`/api/projects/${project.id}/documents`)
+      .field('title', 'Bank slip')
+      .field('document_type', 'PAYMENT_PROOF')
+      .attach('file', pdfBuffer(), 'slip.pdf');
+    expect(uploaded.status).toBe(201);
+    const advance = await asAdmin.client.post(`/api/projects/${project.id}/client-advances`).send({ amount: '25000.00', received_on: '2026-11-02' });
+    expect(advance.status).toBe(201);
+    expect((await attach(asAdmin, { kind: 'receipt', id: advance.body.id }, uploaded.body.id)).status).toBe(201);
+    const recordBefore = await prisma.clientAdvance.findUniqueOrThrow({ where: { id: advance.body.id } });
+    const listBefore = (await asAdmin.client.get(`/api/projects/${project.id}/client-advances`)).body;
+
+    expect((await asOffice.client.post(`/api/documents/${uploaded.body.id}/archive`)).status).toBe(200);
+
+    const file = await asOffice.client.get(`/api/documents/${uploaded.body.id}/file`);
+    expect(file.status).toBe(200);
+    const view = await asOffice.client.get(`/api/projects/${project.id}/client-finance`);
+    const listed = view.body.receipts.find((receipt: { id: string }) => receipt.id === advance.body.id).attachments[0];
+    expect(listed).toMatchObject({ current: true, document: { id: uploaded.body.id, archived: true } });
+    expect(await prisma.clientAdvance.findUniqueOrThrow({ where: { id: advance.body.id } })).toEqual(recordBefore);
+    expect(await prisma.clientAdvanceReversal.count()).toBe(0);
+    expect((await asAdmin.client.get(`/api/projects/${project.id}/client-advances`)).body).toEqual(listBefore);
   });
 
   it('refuses attach and remove on an archived project (FR-010)', async () => {

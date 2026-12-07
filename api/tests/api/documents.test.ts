@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { prisma } from '../../src/db';
 import { app, createCategory, createProject, createUser, createVendor, resetDatabase, resetFileStorage, signIn } from '../helpers';
-import { MAX_UPLOAD_BYTES, exeBuffer, jpegBuffer, oleBuffer, paddedBuffer, pdfBuffer } from '../fixtures/files';
+import { MAX_UPLOAD_BYTES, exeBuffer, jpegBuffer, oleBuffer, paddedBuffer, pdfBuffer, pngBuffer, zipWithEntry } from '../fixtures/files';
 
 type Session = Awaited<ReturnType<typeof signIn>>;
 
@@ -161,6 +161,32 @@ describe('documents on vendors and projects (US3)', () => {
       expect(fs.readdirSync(storageDir), label).toEqual([]);
       expect(await prisma.document.count(), label).toBe(0);
     }
+  });
+
+  // VM-003 T004 (VM-003-FR-013, spec section 10): every accepted type is checked by its bytes, both ways.
+  it('accepts each PDF, JPG, PNG, Word and Excel file whose bytes match, and refuses each one whose bytes do not (VM-003-FR-013)', async () => {
+    const { projectPath, asOffice } = await setup();
+    const fields = { title: 'Doc', document_type: 'OTHER' };
+    const word = zipWithEntry('word/document.xml');
+    const excel = zipWithEntry('xl/workbook.xml');
+    const cases: [string, Buffer, Buffer][] = [
+      ['file.pdf', pdfBuffer(), pngBuffer()],
+      ['file.jpg', jpegBuffer(), pdfBuffer()],
+      ['file.jpeg', jpegBuffer(), pngBuffer()],
+      ['file.png', pngBuffer(), jpegBuffer()],
+      ['file.docx', word, excel],
+      ['file.xlsx', excel, word],
+      ['file.doc', oleBuffer('WordDocument'), oleBuffer('Workbook')],
+      ['file.xls', oleBuffer('Workbook'), oleBuffer('WordDocument')],
+    ];
+    for (const [name, matching, mismatched] of cases) {
+      const before = await prisma.document.count();
+      const refused = await upload(asOffice, projectPath, mismatched, name, fields);
+      expect(refused.status, `${name} with other bytes`).toBe(400);
+      expect(await prisma.document.count(), name).toBe(before);
+      expect((await upload(asOffice, projectPath, matching, name, fields)).status, `${name} with its own bytes`).toBe(201);
+    }
+    expect(fs.readdirSync(storageDir)).toHaveLength(cases.length);
   });
 
   it('archives a document out of the default list, keeps it downloadable, and restores it (US3-5, FR-015)', async () => {

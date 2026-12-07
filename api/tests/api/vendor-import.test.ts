@@ -200,6 +200,25 @@ describe('vendor import preview (US2-1 to US2-4, US2-7, US2-15)', () => {
     expect(preview[3]).toMatchObject({ outcome: 'POSSIBLE_DUPLICATE', matches: [{ kind: 'VENDOR', vendor_id: alternate.id }] });
     expect(preview[4]).toMatchObject({ outcome: 'POSSIBLE_DUPLICATE', matches: [{ kind: 'VENDOR', vendor_id: plain.id }] });
   });
+
+  // VM-003 T003 (VM-003-FR-011): archived vendors count as matches, by phone, by alternate phone and by GSTIN.
+  it('matches archived vendors by phone and alternate phone, and refuses the GSTIN of an archived vendor (VM-003-FR-011)', async () => {
+    const { asOffice, admin, gupta, alternate } = await setup();
+    await prisma.vendor.updateMany({ where: { id: { in: [gupta.id, alternate.id] } }, data: { archived: true, updatedById: admin.id } });
+    const rows = [
+      vendorRow({ Name: 'Archived phone', Phone: '90000-00009', Categories: 'Tiles' }),
+      vendorRow({ Name: 'Archived alternate', Phone: '95555 00011', 'Alternate phone': '91111-33333', Categories: 'Tiles' }),
+      vendorRow({ Name: 'Archived GSTIN', Phone: '95555 00012', Categories: 'Tiles', 'GST registered': 'Yes', GSTIN: DIRECTORY_GSTIN }),
+    ];
+    const preview = await upload(asOffice, csvBuffer(TEMPLATE_HEADINGS, rows), 'archived.csv');
+    const outcome = byRow(preview.body.rows as PreviewRow[]);
+    expect(outcome[2]).toMatchObject({ outcome: 'POSSIBLE_DUPLICATE', matches: [{ kind: 'VENDOR', vendor_id: gupta.id }] });
+    expect(outcome[3]).toMatchObject({ outcome: 'POSSIBLE_DUPLICATE', matches: [{ kind: 'VENDOR', vendor_id: alternate.id }] });
+    expect(outcome[4]).toMatchObject({ outcome: 'REJECTED', reasons: ['This GSTIN already belongs to Gupta & Sons.'] });
+
+    const confirmed = await confirm(asOffice, preview.body.id, []);
+    expect(byRow(confirmed.body.rows as RunRow[])).toMatchObject({ 2: { outcome: 'SKIPPED' }, 3: { outcome: 'SKIPPED' }, 4: { outcome: 'REJECTED' } });
+  });
 });
 
 describe('vendor import confirmation (US2-5, US2-6, US2-8, US2-9, US2-10, US2-12)', () => {
