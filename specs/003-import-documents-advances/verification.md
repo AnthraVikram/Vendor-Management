@@ -22,12 +22,12 @@ All API tests run against the guarded embedded test database only. Paths below a
 
 | Scenario | Test | Status |
 |---|---|---|
-| US2-1 accepted file with title and type is listed and opens | `api/documents.test.ts:61`, `:97`, `:104` | Pass |
+| US2-1 accepted file with title and type is listed and opens | `api/documents.test.ts:61`, `:97`, `:104`; New `api/documents.test.ts:210` (every accepted type downloads) | Pass |
 | US2-2 content not matching the declared type, or over 25 MB, refused with a reason | `api/documents.test.ts:140`; New `api/documents.test.ts:167` (every accepted type, both ways) | Pass |
 | US2-3 signed-out or revoked user refused | `api/documents.test.ts:125` | Pass |
-| US2-4 archived documents shown on request, openable and restorable | `api/documents.test.ts:192` | Pass |
-| US2-5 archived vendor or project: upload, archive and restore refused; documents readable | `api/documents.test.ts:225` | Pass |
-| US2-6 no deletion for any role | `api/documents.test.ts:214`; New `api/excluded-routes.test.ts:51`, `:58`, `:71` | Pass |
+| US2-4 archived documents shown on request, openable and restorable | `api/documents.test.ts:233` | Pass |
+| US2-5 archived vendor or project: upload, archive and restore refused; documents readable | `api/documents.test.ts:266` | Pass |
+| US2-6 no deletion for any role | `api/documents.test.ts:255`; New `api/excluded-routes.test.ts:51`, `:58`, `:71` | Pass |
 
 ### User Story 3: Enter and review client advances
 
@@ -61,7 +61,7 @@ All API tests run against the guarded embedded test database only. Paths below a
 | Retention start: completed, reopened, recompleted, created-as-Completed, unknown | New `api/retention-start.test.ts:20`, `:38`; New `unit/retention.test.ts` |
 | Vendor-level retention, including archived vendor records | New `unit/retention.test.ts:15`; New `api/excluded-routes.test.ts:58` (no row or file removal for any document, archived vendors included) |
 | Financial or legal classification taking precedence | New `unit/retention.test.ts:19` |
-| No document or financial-record deletion route | New `api/excluded-routes.test.ts:51`, `:58`, `:71`; `api/documents.test.ts:214`; `api/client-advances.test.ts:96` |
+| No document or financial-record deletion route | New `api/excluded-routes.test.ts:51`, `:58`, `:71`; `api/documents.test.ts:255`; `api/client-advances.test.ts:96` |
 | Archived document remaining attached and openable on a financial record | `api/client-finance-attachments.test.ts:220`; New `api/client-finance-attachments.test.ts:234` (archived through the document route; the advance, its history and totals unchanged) |
 
 ## 3. Functional requirements
@@ -81,8 +81,8 @@ All API tests run against the guarded embedded test database only. Paths below a
 | FR-011 phone, alternate phone and GSTIN against every vendor, archived included, form and import | `api/vendors.test.ts:214`; `api/vendor-import.test.ts:190`; New `api/vendor-import.test.ts:205`; New `api/vendors.test.ts:255` |
 | FR-012 document types; three project-only types | `api/documents.test.ts:61`; `api/client-finance-document-types.test.ts:26`, `:35` |
 | FR-013 accepted types, 25 MB, content check | `api/documents.test.ts:140`; New `:167` |
-| FR-014 authenticated access only | `api/documents.test.ts:104`, `:125` |
-| FR-015 archive, restore, read-only under an archived parent | `api/documents.test.ts:192`, `:225` |
+| FR-014 authenticated access only | `api/documents.test.ts:104`, `:125`; New `:210` |
+| FR-015 archive, restore, read-only under an archived parent | `api/documents.test.ts:233`, `:266` |
 | FR-016 financial document continuity | `api/client-finance-attachments.test.ts:220`; New `:234` |
 | FR-017 project advance list | `api/client-advances.test.ts:44`, `:64` |
 | FR-018 permissions follow VM-006 | `api/client-advances.test.ts:145`; `api/client-finance-receipts.test.ts:65`, `:79`; New `api/client-advances.test.ts:291` |
@@ -103,20 +103,22 @@ All API tests run against the guarded embedded test database only. Paths below a
 | Formulas, blank rows, more than 1,000 rows | New `unit/xlsx-read.test.ts` "reads a formula cell as its saved result"; `unit/xlsx-read.test.ts:43`, `:97`; `api/vendor-import.test.ts:168` | Pass |
 | Document archived while attached to a financial record | New `api/client-finance-attachments.test.ts:234` | Pass |
 | Vendor-only document | New `unit/retention.test.ts:15` | Pass |
-| Archived vendor or project | `api/documents.test.ts:225` | Pass |
+| Archived vendor or project | `api/documents.test.ts:266` | Pass |
 | Reopened after completion | New `api/retention-start.test.ts:20` | Pass |
-| Section 7: stored document file missing gives a plain message; record remains | Test written (held outside the tree, see D-01) | **Fails: defect D-01, reported, not fixed** |
+| Section 7: stored document file missing gives a plain message; record remains | New `api/documents.test.ts:193`; normal downloads unchanged: New `api/documents.test.ts:210` | Pass (D-01 fixed, T039) |
 | Section 7: every other row | Covered by the scenario tests above | Pass |
 
 ## 5. Defects found
 
-### D-01 Missing stored file is sent as a broken download (reported 2026-12-07; awaiting the owner's decision)
+### D-01 Missing stored file is sent as a broken download (reported 2026-12-07; fix approved and made 2026-12-07, T039)
 
 - **Requirement**: spec section 7, "Stored document file missing: Plain message; document record remains".
 - **Evidence**: a test that uploads a PDF, removes the stored file and requests `GET /api/documents/:id/file` receives status 500 with `Content-Type: application/pdf` and `Content-Disposition: attachment; filename="gone.pdf"`. The body is the generic JSON error `{"message":"Something went wrong."}`. The document record remains, as required.
 - **Effect**: the Download link (`web/src/pages/documents-section.tsx:207`) is a plain link, so the browser saves a file named like the document that contains the error text, instead of showing a plain message.
 - **Cause**: `api/src/modules/documents/routes.ts:221-226` sets the attachment headers before `res.sendFile`; a missing file reaches the general error handler as an unknown error (500), which keeps the headers already set. Present since Feature 003 (`5da7bdb`).
-- **Not changed**: production code is unchanged, as instructed. The failing test is held outside the tree until the fix is approved.
+- **Fix (T039)**: the download route now checks that the stored file exists before it sets any download header. A missing file gets status 404, JSON `{"message": "The file for this document could not be found. The document record is kept.", "code": "FILE_MISSING"}`, with no `Content-Disposition` and a JSON content type. The document record and every other document behaviour are unchanged. No schema, route or migration change.
+- **Tests**: `api/documents.test.ts:193` (missing file: not 500, JSON, no attachment header, `FILE_MISSING`, record still listed); `api/documents.test.ts:210` (PDF, JPG, PNG, DOCX, XLSX, DOC and XLS still download with exact bytes, media type, attachment name and `nosniff`). The missing-file test failed with status 500 before the fix and passes after it.
+- **Browser effect**: the Download link is a plain link, so for a missing file the browser now opens the JSON message instead of saving a broken file. Playwright was not run: the browser tests answer `/api` from fixtures and cannot reach this server path.
 
 ## 6. Screenshot match (T037, T038)
 
@@ -136,14 +138,14 @@ Observation for that review (no change made): at 1150 px the documents column si
 
 | Check | Before VM-003 (`0985ef4`) | After |
 |---|---|---|
-| API tests (guarded embedded test database) | 757 passed, 102 files | 776 passed, 104 files (19 new) |
+| API tests (guarded embedded test database) | 757 passed, 102 files | 778 passed, 104 files (21 new; 776 before T039) |
 | Web tests | 446 passed, 1 skipped | 446 passed, 1 skipped (no web change) |
 | Script tests | 44 passed | 44 passed |
 | Typecheck (`api`, `web`) | | Clean |
 | Lint (`eslint .`) | | Clean |
-| Quickstart scenarios | | Each mapped to a passing test in sections 1 to 4, except the section 7 missing-file row (D-01) |
+| Quickstart scenarios | | Each mapped to a passing test in sections 1 to 4 |
 | `graphify update .` | | Done |
-| Spec Kit converge | | One task appended: T039 (D-01, waiting for owner approval) |
+| Spec Kit converge | | One task appended: T039 (D-01); done 2026-12-07 after owner approval |
 
 After each API run the embedded test database shuts down and prints a "connection reset" message; it is not a test failure and appears on `0985ef4` as well.
 

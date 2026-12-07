@@ -189,6 +189,47 @@ describe('documents on vendors and projects (US3)', () => {
     expect(fs.readdirSync(storageDir)).toHaveLength(cases.length);
   });
 
+  // VM-003 section 7: a stored file that has gone missing gives a plain message, and the document record remains.
+  it('answers a missing stored file with a plain message and keeps the document record (VM-003 section 7)', async () => {
+    const { projectPath, asOffice } = await setup();
+    const uploaded = await upload(asOffice, projectPath, pdfBuffer(), 'gone.pdf', { title: 'Gone', document_type: 'OTHER' });
+    expect(uploaded.status).toBe(201);
+    for (const name of fs.readdirSync(storageDir)) fs.rmSync(`${storageDir}/${name}`, { recursive: true });
+
+    const response = await asOffice.client.get(`/api/documents/${uploaded.body.id}/file`);
+    expect(response.status).not.toBe(500);
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(response.headers['content-type']).toMatch(/application\/json/);
+    expect(response.headers['content-disposition']).toBeUndefined();
+    expect(response.body.message).toMatch(/\w/);
+    expect(response.body.code).toBe('FILE_MISSING');
+    expect((await list(asOffice, projectPath)).body.map((doc: { id: string }) => doc.id)).toEqual([uploaded.body.id]);
+  });
+
+  // VM-003 T039: the existence check leaves every normal download as it was, for every accepted type.
+  it('still downloads each accepted type with its exact bytes, media type and attachment name (VM-003 T039, FR-013, FR-014)', async () => {
+    const { projectPath, asOffice } = await setup();
+    const cases: [string, Buffer, string][] = [
+      ['file.pdf', pdfBuffer(), 'application/pdf'],
+      ['file.jpg', jpegBuffer(), 'image/jpeg'],
+      ['file.png', pngBuffer(), 'image/png'],
+      ['file.docx', zipWithEntry('word/document.xml'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+      ['file.xlsx', zipWithEntry('xl/workbook.xml'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+      ['file.doc', oleBuffer('WordDocument'), 'application/msword'],
+      ['file.xls', oleBuffer('Workbook'), 'application/vnd.ms-excel'],
+    ];
+    for (const [name, bytes, mediaType] of cases) {
+      const uploaded = await upload(asOffice, projectPath, bytes, name, { title: name, document_type: 'OTHER' });
+      expect(uploaded.status, name).toBe(201);
+      const response = await download(asOffice, uploaded.body.id);
+      expect(response.status, name).toBe(200);
+      expect(response.headers['content-type'], name).toContain(mediaType);
+      expect(response.headers['content-disposition'], name).toBe(`attachment; filename="${name}"`);
+      expect(response.headers['x-content-type-options'], name).toBe('nosniff');
+      expect(Buffer.compare(response.body as Buffer, bytes), name).toBe(0);
+    }
+  });
+
   it('archives a document out of the default list, keeps it downloadable, and restores it (US3-5, FR-015)', async () => {
     const { vendorPath, asOffice } = await setup();
     const doc = await upload(asOffice, vendorPath, pdfBuffer(), 'a.pdf', { title: 'A', document_type: 'OTHER' });

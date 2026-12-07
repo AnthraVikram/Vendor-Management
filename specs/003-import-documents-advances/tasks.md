@@ -67,4 +67,4 @@ Verification first (US-01 to US-03 in parallel), then the retention function. On
 
 ## Phase 9: Convergence
 
-- [ ] T039 After Product Owner approval of defect D-01 (`verification.md` section 5), make `GET /api/documents/:id/file` answer a missing stored file with a plain JSON message and no attachment headers, keeping the document record, and restore the held missing-file test in `api/tests/api/documents.test.ts` per spec section 7 (US2) (contradicts)
+- [X] T039 After Product Owner approval of defect D-01 (`verification.md` section 5), make `GET /api/documents/:id/file` answer a missing stored file with a plain JSON message and no attachment headers, keeping the document record, and restore the held missing-file test in `api/tests/api/documents.test.ts` per spec section 7 (US2) (contradicts) — done 2026-12-07 after owner approval: existence check before download headers, 404 `FILE_MISSING`; tests `api/tests/api/documents.test.ts:193` and `:210`; API 778, web 446 + 1 skipped, scripts 44, lint and typecheck clean
