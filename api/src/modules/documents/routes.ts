@@ -217,6 +217,9 @@ documentRouter.get(
   asyncRoute(async (req, res, next) => {
     const document = await loadDocument(idSchema.parse(req.params.id));
     const directory = path.resolve(loadConfig().FILE_STORAGE_DIR);
+    // VM-003 section 7: a missing stored file gets a plain message, checked before any download header is set.
+    const stored = await fs.stat(path.join(directory, document.storageKey)).then((stat) => stat.isFile(), () => false);
+    if (!stored) throw new HttpError(404, 'The file for this document could not be found. The document record is kept.', { code: 'FILE_MISSING' });
     // As for costing sheets, the name loses quotes and line breaks before it reaches the header.
     res.attachment(document.originalFilename.replace(/["\r\n]/g, ''));
     res.setHeader('Content-Type', document.mediaType);

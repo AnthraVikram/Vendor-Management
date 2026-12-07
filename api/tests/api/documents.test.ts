@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { prisma } from '../../src/db';
 import { app, createCategory, createProject, createUser, createVendor, resetDatabase, resetFileStorage, signIn } from '../helpers';
-import { MAX_UPLOAD_BYTES, exeBuffer, jpegBuffer, oleBuffer, paddedBuffer, pdfBuffer } from '../fixtures/files';
+import { MAX_UPLOAD_BYTES, exeBuffer, jpegBuffer, oleBuffer, paddedBuffer, pdfBuffer, pngBuffer, zipWithEntry } from '../fixtures/files';
 
 type Session = Awaited<ReturnType<typeof signIn>>;
 
@@ -160,6 +160,73 @@ describe('documents on vendors and projects (US3)', () => {
       check?.(response.body);
       expect(fs.readdirSync(storageDir), label).toEqual([]);
       expect(await prisma.document.count(), label).toBe(0);
+    }
+  });
+
+  // VM-003 T004 (VM-003-FR-013, spec section 10): every accepted type is checked by its bytes, both ways.
+  it('accepts each PDF, JPG, PNG, Word and Excel file whose bytes match, and refuses each one whose bytes do not (VM-003-FR-013)', async () => {
+    const { projectPath, asOffice } = await setup();
+    const fields = { title: 'Doc', document_type: 'OTHER' };
+    const word = zipWithEntry('word/document.xml');
+    const excel = zipWithEntry('xl/workbook.xml');
+    const cases: [string, Buffer, Buffer][] = [
+      ['file.pdf', pdfBuffer(), pngBuffer()],
+      ['file.jpg', jpegBuffer(), pdfBuffer()],
+      ['file.jpeg', jpegBuffer(), pngBuffer()],
+      ['file.png', pngBuffer(), jpegBuffer()],
+      ['file.docx', word, excel],
+      ['file.xlsx', excel, word],
+      ['file.doc', oleBuffer('WordDocument'), oleBuffer('Workbook')],
+      ['file.xls', oleBuffer('Workbook'), oleBuffer('WordDocument')],
+    ];
+    for (const [name, matching, mismatched] of cases) {
+      const before = await prisma.document.count();
+      const refused = await upload(asOffice, projectPath, mismatched, name, fields);
+      expect(refused.status, `${name} with other bytes`).toBe(400);
+      expect(await prisma.document.count(), name).toBe(before);
+      expect((await upload(asOffice, projectPath, matching, name, fields)).status, `${name} with its own bytes`).toBe(201);
+    }
+    expect(fs.readdirSync(storageDir)).toHaveLength(cases.length);
+  });
+
+  // VM-003 section 7: a stored file that has gone missing gives a plain message, and the document record remains.
+  it('answers a missing stored file with a plain message and keeps the document record (VM-003 section 7)', async () => {
+    const { projectPath, asOffice } = await setup();
+    const uploaded = await upload(asOffice, projectPath, pdfBuffer(), 'gone.pdf', { title: 'Gone', document_type: 'OTHER' });
+    expect(uploaded.status).toBe(201);
+    for (const name of fs.readdirSync(storageDir)) fs.rmSync(`${storageDir}/${name}`, { recursive: true });
+
+    const response = await asOffice.client.get(`/api/documents/${uploaded.body.id}/file`);
+    expect(response.status).not.toBe(500);
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(response.headers['content-type']).toMatch(/application\/json/);
+    expect(response.headers['content-disposition']).toBeUndefined();
+    expect(response.body.message).toMatch(/\w/);
+    expect(response.body.code).toBe('FILE_MISSING');
+    expect((await list(asOffice, projectPath)).body.map((doc: { id: string }) => doc.id)).toEqual([uploaded.body.id]);
+  });
+
+  // VM-003 T039: the existence check leaves every normal download as it was, for every accepted type.
+  it('still downloads each accepted type with its exact bytes, media type and attachment name (VM-003 T039, FR-013, FR-014)', async () => {
+    const { projectPath, asOffice } = await setup();
+    const cases: [string, Buffer, string][] = [
+      ['file.pdf', pdfBuffer(), 'application/pdf'],
+      ['file.jpg', jpegBuffer(), 'image/jpeg'],
+      ['file.png', pngBuffer(), 'image/png'],
+      ['file.docx', zipWithEntry('word/document.xml'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+      ['file.xlsx', zipWithEntry('xl/workbook.xml'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+      ['file.doc', oleBuffer('WordDocument'), 'application/msword'],
+      ['file.xls', oleBuffer('Workbook'), 'application/vnd.ms-excel'],
+    ];
+    for (const [name, bytes, mediaType] of cases) {
+      const uploaded = await upload(asOffice, projectPath, bytes, name, { title: name, document_type: 'OTHER' });
+      expect(uploaded.status, name).toBe(201);
+      const response = await download(asOffice, uploaded.body.id);
+      expect(response.status, name).toBe(200);
+      expect(response.headers['content-type'], name).toContain(mediaType);
+      expect(response.headers['content-disposition'], name).toBe(`attachment; filename="${name}"`);
+      expect(response.headers['x-content-type-options'], name).toBe('nosniff');
+      expect(Buffer.compare(response.body as Buffer, bytes), name).toBe(0);
     }
   });
 

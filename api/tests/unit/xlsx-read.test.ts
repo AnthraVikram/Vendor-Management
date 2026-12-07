@@ -151,4 +151,18 @@ describe('import file reader (FR-001, FR-003)', () => {
     const error = await refusal('big.csv', paddedBuffer(MAX_UPLOAD_BYTES + 1));
     expect(error).toMatchObject({ status: 400, code: 'FILE_TOO_LARGE', fields: { file: 'The file must be 25 MB or smaller.' } });
   });
+
+  // VM-003 Edge Cases: a spreadsheet with formulas. A formula cell is read as its saved result, as text.
+  it('reads a formula cell as its saved result (VM-003 Edge Cases)', async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Vendors');
+    sheet.addRow([...TEMPLATE_HEADINGS]);
+    const row = sheet.addRow(vendorRow({ Name: 'placeholder', Phone: '98765 43210', Categories: 'Tiles' }));
+    row.getCell(TEMPLATE_HEADINGS.indexOf('Name') + 1).value = { formula: '"Formula"&" Tiles"', result: 'Formula Tiles' };
+    row.getCell(TEMPLATE_HEADINGS.indexOf('Team size') + 1).value = { formula: '2+2', result: 4 };
+    const file = await readImportFile('formulas.xlsx', Buffer.from(await workbook.xlsx.writeBuffer()));
+    const cells = file.rows[0].cells;
+    expect(cells[file.headingRow.indexOf('Name')]).toBe('Formula Tiles');
+    expect(cells[file.headingRow.indexOf('Team size')]).toBe('4');
+  });
 });
