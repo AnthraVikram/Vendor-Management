@@ -45,32 +45,49 @@ function lastListQuery(fetchMock: ReturnType<typeof mockFetch>): Record<string, 
 }
 
 describe('project directory', () => {
-  it('shows each project\'s status, dates, vendors, progress, health, overdue count and next target date (US5-1, VM-004 T038)', async () => {
+  // VM-004 approved Option A (2026-12-07; SC-005): replaces the 11-column version of this test. The same facts are
+  // shown in 8 columns, related ones sharing a cell, and every cell keeps a data-label for the card layout below 1150 px.
+  it('shows each project in 8 columns: site, client, status, dates, vendors, progress, health and milestones (US5-1, FR-031)', async () => {
     mockFetch([[lake, studio]]);
     render(<Projects openProject={() => undefined} />);
     const table = await screen.findByRole('table', { name: 'Projects' });
-    const lakeRow = within(table).getByRole('button', { name: 'Lake House' }).closest('tr')!;
-    expect(within(lakeRow).getByText('Active')).toBeInTheDocument();
-    // Superseded (Feature 005 FR-042, T042): dates read "9 Nov 2026" and recorded times "9 Nov 2026, 14:05".
-    expect(within(lakeRow).getByText('1 Nov 2026')).toBeInTheDocument();
-    expect(within(lakeRow).getByText('20 Dec 2026')).toBeInTheDocument();
-    expect(within(lakeRow).getByText('3 vendors')).toBeInTheDocument();
-    expect(within(lakeRow).getByText('12 of 20 tasks done')).toBeInTheDocument();
-    expect(within(lakeRow).getByText(badgeText('Health: Delayed'))).toBeInTheDocument();
-    expect(within(lakeRow).getByText('2 overdue')).toBeInTheDocument();
-    // Superseded (Feature 005 FR-042, T042): dates read "9 Nov 2026" and recorded times "9 Nov 2026, 14:05".
-    expect(within(lakeRow).getByText('5 Nov 2026')).toBeInTheDocument();
-    // VM-004 T038 (FR-031, VM-005-FR-039): the column is the milestones' "Target date", never "deadline".
-    expect(within(table).getByRole('columnheader', { name: 'Target date' })).toBeInTheDocument();
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Project', 'Client', 'Status', 'Dates', 'Vendors', 'Progress', 'Health', 'Milestones']);
     expect(within(table).queryByRole('columnheader', { name: /deadline/i })).toBeNull();
-    expect(within(lakeRow).getByText('5 Nov 2026').closest('td')).toHaveAttribute('data-label', 'Target date');
+
+    const lakeRow = within(table).getByRole('button', { name: 'Lake House' }).closest('tr')!;
+    const cell = (label: string) => lakeRow.querySelector(`td[data-label="${label}"]`) as HTMLElement;
+    expect(cell('Project')).toHaveTextContent('Lake HousePune');
+    expect(cell('Client')).toHaveTextContent('Mehta Family');
+    expect(within(cell('Status')).getByText('Active')).toBeInTheDocument();
+    // Superseded (Feature 005 FR-042, T042): dates read "9 Nov 2026" and recorded times "9 Nov 2026, 14:05".
+    expect(cell('Dates')).toHaveTextContent('Start 1 Nov 2026Expected 20 Dec 2026');
+    expect(cell('Vendors')).toHaveTextContent('3 vendors');
+    expect(within(cell('Progress')).getByText('12 of 20 tasks done')).toBeInTheDocument();
+    expect(within(cell('Health')).getByText(badgeText('Health: Delayed'))).toBeInTheDocument();
+    // VM-004 T038 (FR-031, VM-005-FR-039): the overdue milestone count and the earliest open milestone target date.
+    expect(cell('Milestones')).toHaveTextContent('2 overdueTarget date 5 Nov 2026');
+    for (const td of lakeRow.querySelectorAll('td')) expect(td.getAttribute('data-label')).toBeTruthy();
 
     const studioRow = within(table).getByRole('button', { name: 'Studio Fit-out' }).closest('tr')!;
-    expect(within(studioRow).getAllByText('Not set')).toHaveLength(4);
+    expect(studioRow.querySelector('td[data-label="Project"]')).toHaveTextContent('Studio Fit-outSite not set');
+    // Client, start date and expected completion are not set.
+    expect(within(studioRow).getAllByText('Not set')).toHaveLength(3);
     expect(within(studioRow).getByText('1 vendor')).toBeInTheDocument();
     expect(within(studioRow).getByText('No tasks yet')).toBeInTheDocument();
     expect(within(studioRow).queryByText(/tasks done/)).toBeNull();
     expect(within(studioRow).getByText(badgeText('Health: Ongoing'))).toBeInTheDocument();
+    expect(studioRow.querySelector('td[data-label="Milestones"]')).toHaveTextContent('None overdueNo target date');
+  });
+
+  it('opens a project from its name, by click and by keyboard', async () => {
+    mockFetch([[lake]]);
+    const opened: string[] = [];
+    render(<Projects openProject={(id) => opened.push(id)} />);
+    const name = await screen.findByRole('button', { name: 'Lake House' });
+    await userEvent.click(name);
+    name.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(opened).toEqual(['p1', 'p1']);
   });
 
   // Superseded (Feature 005 spec, Backward Compatibility): "Include archived" became the Archived view, and the list asks for 50 at a time (FR-006, FR-026).

@@ -235,43 +235,52 @@ export function Projects({
         {!loaded ? (
           <Skeleton label="Loading projects" />
         ) : projects.length > 0 ? (
-          <div className="table-wrap list-table">
+          // VM-004 approved Option A (2026-12-07): 8 columns from 1150 px, project cards below (two per row from 701 px).
+          // Related facts share a cell; nothing is removed. Every cell keeps its data-label for the card layout.
+          <div className="table-wrap list-table project-table">
             <table aria-label="Projects">
               <thead>
                 <tr>
                   <th>Project</th>
                   <th>Client</th>
-                  <th>Site</th>
                   <th>Status</th>
-                  <th>Start date</th>
-                  <th>Expected completion</th>
+                  <th>Dates</th>
                   <th className="count">Vendors</th>
                   <th>Progress</th>
                   <th>Health</th>
-                  <th className="count">Overdue</th>
-                  {/* VM-004 T038 (FR-031, VM-005-FR-039): the earliest target date among the project's open milestones. */}
-                  <th>Target date</th>
+                  <th>Milestones</th>
                 </tr>
               </thead>
               <tbody>
                 {projects.map((project) => (
                   <tr key={project.id} className={project.archived ? 'is-archived' : undefined}>
-                    <td data-label="Project"><button type="button" className="link-button" onClick={() => openProject(project.id)}>{project.name}</button></td>
+                    <td data-label="Project" className="cell-name">
+                      <button type="button" className="link-button" onClick={() => openProject(project.id)}>{project.name}</button>
+                      <span className="cell-sub">{project.site_location ?? 'Site not set'}</span>
+                    </td>
                     <td data-label="Client">{project.client_name ?? <NotSet />}</td>
-                    <td data-label="Site">{project.site_location ?? <NotSet />}</td>
                     <td data-label="Status">
                       <span className="page-meta">
                         <ProjectStatusBadge status={project.status} />
                         {project.archived ? <ArchivedBadge /> : null}
                       </span>
                     </td>
-                    <td data-label="Start date">{project.start_date ? formatDate(project.start_date) : <NotSet />}</td>
-                    <td data-label="Expected completion">{project.expected_completion_date ? formatDate(project.expected_completion_date) : <NotSet />}</td>
+                    <td data-label="Dates">
+                      <span className="cell-pair">
+                        <span><small>Start</small> {project.start_date ? formatDate(project.start_date) : <NotSet />}</span>
+                        <span><small>Expected</small> {project.expected_completion_date ? formatDate(project.expected_completion_date) : <NotSet />}</span>
+                      </span>
+                    </td>
                     <td data-label="Vendors" className="count">{project.vendor_count === 1 ? '1 vendor' : `${project.vendor_count ?? 0} vendors`}</td>
                     <td data-label="Progress">{project.progress ? <ProgressMeter progress={project.progress} /> : null}</td>
                     <td data-label="Health">{project.health ? <HealthBadge health={project.health} /> : null}</td>
-                    <td data-label="Overdue" className="count">{project.overdue_count ? `${project.overdue_count} overdue` : <span className="muted">None</span>}</td>
-                    <td data-label="Target date">{project.next_deadline ? formatDate(project.next_deadline) : <span className="muted">None</span>}</td>
+                    {/* VM-004 T038 (FR-031, VM-005-FR-039): overdue milestones and the earliest open milestone target date. */}
+                    <td data-label="Milestones">
+                      <span className="cell-pair">
+                        <span className={project.overdue_count ? 'overdue-count' : 'muted'}>{project.overdue_count ? `${project.overdue_count} overdue` : 'None overdue'}</span>
+                        <span>{project.next_deadline ? <><small>Target date</small> {formatDate(project.next_deadline)}</> : <span className="muted">No target date</span>}</span>
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

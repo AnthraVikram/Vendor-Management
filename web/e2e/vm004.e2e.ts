@@ -230,3 +230,72 @@ for (const width of [375, 390]) {
     });
   });
 }
+
+// VM-004 approved Option A (2026-12-07): the project list is an 8-column table from 1150 px and project cards below,
+// two per row from 701 to 1149 px and one on phones, with no sideways scroll anywhere. Illustrative data, including a
+// long project name.
+const projectRows = [
+  ['Prestige Lakeside Habitat — Clubhouse and Amenities Block', 'Prestige Estates', 'Varthur, Bengaluru', 'ACTIVE', 11, 19, 30, 'ONGOING', 0, '2026-12-18'],
+  ['Lakeside villa, Whitefield', 'Mr and Mrs Rao', 'Whitefield, Bengaluru', 'ACTIVE', 8, 19, 38, 'DELAYED', 1, '2026-11-21'],
+  ['Hebbal apartment interiors', 'Iyer family', 'Hebbal, Bengaluru', 'ACTIVE', 4, 4, 10, 'ONGOING', 1, '2026-11-24'],
+  ['JP Nagar residence', null, null, 'PLANNED', 0, 0, 0, 'ONGOING', 0, null],
+].map(([name, client, site, status, vendors, done, total, health, overdue, next], i) => ({
+  id: `pl${i}`, name, client_name: client, site_location: site, status, archived: false, start_date: '2026-06-01', expected_completion_date: '2027-01-31',
+  vendor_count: vendors, progress: { done, total }, health, overdue_count: overdue, next_deadline: next,
+}));
+
+async function openProjectList(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 900 });
+  await stubApi(page);
+  await page.route('**/api/projects?**', (route) => route.fulfill({ json: projectRows, headers: { 'X-Total-Count': '4', 'X-Active-Count': '4', 'X-Archived-Count': '0' } }));
+  await openPage(page, '/projects', 'Projects');
+  await expect(page.getByRole('button', { name: 'Lakeside villa, Whitefield' })).toBeVisible();
+}
+
+for (const width of [1440, 1280, 1150]) {
+  test(`project list is an 8-column table that fits at ${width} px`, async ({ page }) => {
+    await openProjectList(page, width);
+    const table = page.getByRole('table', { name: 'Projects' });
+    await expect(table.getByRole('columnheader')).toHaveText(['Project', 'Client', 'Status', 'Dates', 'Vendors', 'Progress', 'Health', 'Milestones']);
+    const fit = await page.locator('.project-table').evaluate((wrap) => ({ wrap: wrap.clientWidth, table: wrap.querySelector('table')!.scrollWidth, row: getComputedStyle(wrap.querySelector('tbody tr')!).display }));
+    expect(fit.row).toBe('table-row');
+    expect(fit.table).toBeLessThanOrEqual(fit.wrap);
+    // Every fact is on screen: the last column's target date included.
+    await expect(table.getByText('21 Nov 2026')).toBeInViewport();
+    await expectNoSidewaysScroll(page);
+  });
+}
+
+for (const [width, perRow] of [[768, 2], [390, 1], [375, 1]] as const) {
+  test(`project list shows cards, ${perRow} per row, at ${width} px`, async ({ page }) => {
+    await openProjectList(page, width);
+    const cards = await page.locator('.project-table tbody tr').evaluateAll((rows) => rows.map((row) => {
+      const box = row.getBoundingClientRect();
+      return { x: Math.round(box.x), y: Math.round(box.y), right: Math.round(box.right), display: getComputedStyle(row).display };
+    }));
+    expect(cards).toHaveLength(4);
+    for (const card of cards) expect(card.display).toBe('grid');
+    const firstRowCount = cards.filter((card) => card.y === cards[0].y).length;
+    expect(firstRowCount).toBe(perRow);
+    for (const card of cards) expect(card.right).toBeLessThanOrEqual(width);
+    // Every card names each field it shows (the column headings are kept for screen readers).
+    const labels = await page.locator('.project-table tbody tr').first().locator('td').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-label')));
+    expect(labels).toEqual(['Project', 'Client', 'Status', 'Dates', 'Vendors', 'Progress', 'Health', 'Milestones']);
+    await expect(page.getByRole('table', { name: 'Projects' }).getByRole('columnheader')).toHaveCount(8);
+    await expect(page.getByText('Site not set')).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
+}
+
+test('project list keeps search, view, milestone filters, sort, count and opening a project', async ({ page }) => {
+  await openProjectList(page, 1150);
+  await expect(page.getByPlaceholder('Search name, client or site')).toBeVisible();
+  await expect(page.getByRole('radio', { name: /^Active/ })).toBeAttached();
+  await expect(page.getByText('Has overdue milestones')).toBeVisible();
+  await expect(page.getByText('Has milestones due in the next 7 days')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply filters' })).toBeVisible();
+  await expect(page.getByLabel('Sort by')).toBeVisible();
+  await page.getByRole('button', { name: 'Lakeside villa, Whitefield' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/projects\/pl1$/);
+});

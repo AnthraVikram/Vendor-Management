@@ -1411,3 +1411,35 @@ ul.grid { list-style: none; margin: 0; padding: 0; }
 .link-row > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .link-row > summary::before { content: '▸'; margin-right: var(--space-2); }
 .link-row[open] > summary::before { content: '▾'; }
+
+/* ---------- VM-004 project list, approved Option A (2026-12-07): 8 columns from 1150 px, cards below ---------- */
+.table-wrap.project-table td { white-space: normal; overflow-wrap: normal; word-break: normal; }
+.project-table th:first-child { width: 24%; }
+.project-table td:nth-child(2) { min-width: 7.5rem; }
+.project-table .cell-name .link-button { font-weight: 600; text-align: left; }
+.project-table .cell-sub { display: block; margin-top: 2px; font-size: 0.8rem; color: var(--text-muted); }
+.project-table .cell-pair > span { display: block; white-space: nowrap; }
+.project-table small { margin-right: 2px; font-size: 0.75rem; color: var(--text-muted); }
+.project-table .overdue-count { color: var(--warning-fg); font-weight: 700; }
+.project-table .progress-meter { min-width: 8.5rem; }
+.table-wrap.project-table td.count { white-space: nowrap; }
+@media (max-width: 1149px) {
+  .table-wrap.project-table { overflow-x: visible; border: 0; background: transparent; }
+  .project-table table, .project-table tbody { display: block; width: 100%; }
+  .project-table thead { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .project-table tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .project-table tr { display: grid; gap: 4px; align-content: start; width: auto; margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem 0.9rem; }
+  .project-table tbody tr:hover td { background: transparent; }
+  .project-table td { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--space-2); width: auto; border: 0; padding: 3px 0; text-align: left; }
+  .project-table td::before { content: attr(data-label); font-size: 0.78rem; color: var(--text-muted); }
+  .project-table td.cell-name { display: block; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+  .project-table td.cell-name::before { content: none; }
+  .project-table td > .status-badge, .project-table td > .page-meta { justify-self: start; }
+  .project-table .cell-pair > span { display: inline-block; }
+  .project-table .cell-pair > span + span { margin-left: 0.35em; }
+  .project-table .cell-pair > span + span::before { content: '· '; }
+  .table-wrap.project-table td.count { text-align: left; }
+}
+@media (max-width: 700px) {
+  .project-table tbody { grid-template-columns: minmax(0, 1fr); }
+}
