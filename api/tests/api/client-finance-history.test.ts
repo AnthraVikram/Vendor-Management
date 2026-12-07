@@ -58,7 +58,14 @@ describe('client financial history', () => {
   it('shows Feature 006 events in Recent activity with their status and no amount, and Feature 003 advance entries exactly as before (FR-039, research R6)', async () => {
     const { admin, project, asOffice, asAccountant } = await setup();
     const { stage, legacyRoute } = await exercise(project, asOffice, asAccountant, admin.id);
-    const activity = (await asAccountant.client.get('/api/dashboard/overview')).body.recent_activity as {
+    // VM-004-FR-034: Recent activity is paged by its own feed; every page is read here.
+    const pages: unknown[] = [];
+    for (let cursor: string | null = null, first = true; first || cursor; first = false) {
+      const body = (await asAccountant.client.get('/api/dashboard/feeds/activity').query(cursor ? { cursor } : {})).body as { items: unknown[]; next_cursor: string | null };
+      pages.push(...body.items);
+      cursor = body.next_cursor;
+    }
+    const activity = pages as {
       action: string;
       target: { kind: string; id: string; name: string };
       status?: string | null;
@@ -89,7 +96,7 @@ describe('client financial history', () => {
     const before = await prisma.historyEntry.findMany({ orderBy: { id: 'asc' } });
     const history = (await asOffice.client.get('/api/history').query({ client_advance_id: stage.id })).body;
     expect(history.entries.map((e: { action: string }) => e.action)).toEqual(['REVERSED', 'VERIFIED', 'CREATED']);
-    await asAccountant.client.get('/api/dashboard/overview');
+    await asAccountant.client.get('/api/dashboard/feeds/activity');
     await asOffice.client.get(`/api/projects/${project.id}/client-finance/history`);
     expect(await prisma.historyEntry.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
   });

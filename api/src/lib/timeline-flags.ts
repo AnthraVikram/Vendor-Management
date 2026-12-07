@@ -2,8 +2,7 @@ import { addDays, daysBetween } from './india-date';
 
 export type TimelineFlag =
   | { type: 'OVERDUE'; days_overdue: number }
-  | { type: 'DUE_SOON' }
-  | { type: 'MISSING_UPDATE'; last_update_on: string };
+  | { type: 'DUE_SOON' };
 
 export interface FlagInput {
   status: 'NOT_STARTED' | 'IN_PROGRESS' | 'DONE';
@@ -12,8 +11,8 @@ export interface FlagInput {
   lastUpdateOn: string | null;
 }
 
+// VM-004-FR-032 (VM-002-FR-036): no missing-update flag is raised anywhere; the former MISSING_UPDATE rule is removed.
 const DUE_SOON_DAYS = 7;
-const MISSING_UPDATE_DAYS = 7;
 
 export function flagsFor(item: FlagInput, today: string): TimelineFlag[] {
   if (item.archived) return [];
@@ -24,13 +23,6 @@ export function flagsFor(item: FlagInput, today: string): TimelineFlag[] {
     } else if (item.deadline <= addDays(today, DUE_SOON_DAYS)) {
       flags.push({ type: 'DUE_SOON' });
     }
-  }
-  if (
-    item.status === 'IN_PROGRESS' &&
-    item.lastUpdateOn !== null &&
-    daysBetween(item.lastUpdateOn, today) > MISSING_UPDATE_DAYS
-  ) {
-    flags.push({ type: 'MISSING_UPDATE', last_update_on: item.lastUpdateOn });
   }
   return flags;
 }

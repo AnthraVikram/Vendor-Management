@@ -5,11 +5,8 @@ import {
   app,
   createCategory,
   createProject,
-  createTimelineItem,
   createUser,
   createVendor,
-  dayOffset,
-  insertProgressUpdate,
   linkVendor,
   resetDatabase,
   signIn,
@@ -119,10 +116,10 @@ describe('project list views, sorting, paging and the in-progress filter', () =>
   let client: Agent;
   let adminId: string;
 
+  // VM-004 (FR-016, FR-023; SC-005): progress is VM-002's, from tasks, so this fixture makes a task where the
+  // Feature 005 fixture made a timeline item; the scenarios are unchanged.
   async function itemWith(projectId: string, name: string, status?: 'IN_PROGRESS' | 'DONE', archived = false) {
-    const item = await createTimelineItem(adminId, { projectId, name, deadline: dayOffset(10), archived });
-    if (status) await insertProgressUpdate({ itemId: item.id, status, actorId: adminId });
-    return item;
+    return prisma.task.create({ data: { projectId, name, status: status ?? 'NOT_STARTED', archived, createdById: adminId, updatedById: adminId } });
   }
 
   beforeEach(async () => {

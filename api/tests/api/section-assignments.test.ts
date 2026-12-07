@@ -114,7 +114,7 @@ describe('assigning to the project at the same time (FR-015a)', () => {
 
     const links = (await detail(lake.id)).links;
     expect(links).toHaveLength(1);
-    expect(links[0]).toMatchObject({ vendor_name: 'Mehta Carpentry', assignment_status: 'NO_ACTIVITIES' });
+    expect(links[0]).toMatchObject({ vendor_name: 'Mehta Carpentry', assignment_status: 'NO_MILESTONES' });
     const link = await prisma.vendorProjectLink.findFirstOrThrow({ where: { vendorId: mehta.id } });
     expect([link.roleOnProject, link.scopeOfWork, link.note]).toEqual([null, null, null]);
     for (const target of [{ vendorId: mehta.id }, { projectId: lake.id }]) {

@@ -199,12 +199,12 @@ describe('lists behind the tiles (US4-6, FR-026)', () => {
     expect((await asAdmin.client.get('/api/projects').query({ status: 'CANCELLED' })).status).toBe(400);
   });
 
-  it('leaves the Feature 002 GET /dashboard response unchanged', async () => {
+  // VM-004 (SC-005): replaces "leaves the Feature 002 GET /dashboard response unchanged". The item lists and Missing
+  // update are superseded by milestone groups (FR-019, FR-032); recent delays and issues are paged by their feed (FR-034).
+  it('returns the VM-004 GET /dashboard response: milestones, attention projects and today only', async () => {
     const { asAdmin } = await setup();
     const response = await asAdmin.client.get('/api/dashboard');
     expect(response.status).toBe(200);
-    // Feature 004 adds `items` and `attention_projects` (supersession of Feature 002 FR-023, spec.md Backward
-    // Compatibility). The Feature 002 keys are unchanged, and nothing else is added.
-    expect(Object.keys(response.body).sort()).toEqual(['attention_projects', 'due_soon', 'items', 'missing_update', 'overdue', 'recent_delays_and_issues', 'today']);
+    expect(Object.keys(response.body).sort()).toEqual(['attention_projects', 'milestones', 'today']);
   });
 });

@@ -7,8 +7,6 @@ function json(status: number, body: unknown) {
   return { ok: status >= 200 && status < 300, status, statusText: '', headers: { get: () => 'application/json' }, json: async () => body };
 }
 
-const lists = { today: '2026-10-29', overdue: [], due_soon: [], missing_update: [], recent_delays_and_issues: [] };
-
 const summary = {
   vendors: { active: 184 },
   projects: { PLANNED: 3, ACTIVE: 12, ON_HOLD: 0, COMPLETED: 9 },
@@ -37,28 +35,32 @@ function tiles() {
   return screen.findByRole('region', { name: 'At a glance' });
 }
 
-describe('dashboard tiles (US4)', () => {
+// VM-004 (SET-32, SC-005): the Feature 003 count and money tiles are drawn as the metric strip and the Portfolio
+// "Projects by status" bar of the approved T024 layout. These tests replace "shows each count with what it counts",
+// "shows the money as rupees", "shows no money tile" and "keeps the deadline lists below the tiles" by name; every
+// figure still opens the list behind it (FR-024, FR-025, SC-001).
+describe('dashboard counts and money (US4, VM-004 FR-024, FR-025)', () => {
+  const routes = () => ({ '/api/dashboard/summary': summary, '/api/dashboard': { today: '2026-10-29', milestones: [], attention_projects: [] } });
+
   it('shows each count with what it counts, linked to the list behind it (US4-1, US4-2, US4-6)', async () => {
-    mockFetch({ '/api/dashboard/summary': summary, '/api/dashboard': lists });
+    mockFetch(routes());
     render(<Dashboard />);
-    const region = within(await tiles());
-    const expectations: [RegExp, string, string][] = [
-      [/^184\s*Vendors$/, '184', '#/vendors'],
-      [/^3\s*Planned projects$/, '3', '#/projects?status=PLANNED'],
-      [/^12\s*Active projects$/, '12', '#/projects?status=ACTIVE'],
-      [/^0\s*On hold projects$/, '0', '#/projects?status=ON_HOLD'],
-      [/^9\s*Completed projects$/, '9', '#/projects?status=COMPLETED'],
-      [/^5\s*Archived projects$/, '5', '#/projects?view=archived'],
+    const portfolio = within(await screen.findByRole('region', { name: 'Portfolio' }));
+    const expectations: [RegExp, string][] = [
+      [/^Planned\s*3/, '#/projects?status=PLANNED'],
+      [/^Active\s*12/, '#/projects?status=ACTIVE'],
+      [/^On hold\s*0/, '#/projects?status=ON_HOLD'],
+      [/^Completed\s*9/, '#/projects?status=COMPLETED'],
+      [/^Archived projects\s*5$/, '#/projects?view=archived'],
     ];
-    for (const [label, count, href] of expectations) {
-      const link = region.getByRole('link', { name: label });
-      expect(link).toHaveAttribute('href', href);
-      expect(link).toHaveTextContent(count);
-    }
+    for (const [label, href] of expectations) expect(await portfolio.findByRole('link', { name: label })).toHaveAttribute('href', href);
+    const vendors = within(await tiles()).getByText('Vendors', { selector: 'a.metric span' }).closest('a')!;
+    expect(vendors).toHaveTextContent('184');
+    expect(vendors).toHaveAttribute('href', '#/vendors');
   });
 
   it('shows the money as rupees with two decimals and the label from the API, linked to the advances behind it (US4-3, FR-024)', async () => {
-    mockFetch({ '/api/dashboard/summary': summary, '/api/dashboard': lists });
+    mockFetch(routes());
     render(<Dashboard />);
     const region = within(await tiles());
     const total = region.getByRole('link', { name: /Client advances received and not reversed, all projects/ });
@@ -69,24 +71,22 @@ describe('dashboard tiles (US4)', () => {
     expect(month).toHaveAttribute('href', '#/client-advances?scope=month');
   });
 
-  it('shows no money tile and no amount when the summary has no client_advances (FR-025)', async () => {
+  it('shows no money figure and no amount when the summary has no client_advances (FR-025)', async () => {
     const { client_advances: _omitted, ...countsOnly } = summary;
-    mockFetch({ '/api/dashboard/summary': countsOnly, '/api/dashboard': lists });
+    mockFetch({ ...routes(), '/api/dashboard/summary': countsOnly });
     render(<Dashboard />);
     const region = await tiles();
-    expect(within(region).getByRole('link', { name: /\d\s*Vendors$/ })).toBeInTheDocument();
+    expect(within(region).getByRole('link', { name: /184\s*Vendors/ })).toBeInTheDocument();
     expect(within(region).queryByRole('link', { name: /Client advances/ })).toBeNull();
     expect(region).not.toHaveTextContent('₹');
   });
 
-  // Feature 004 replaced the Feature 002 "Due soon" list with deadline groups (supersession of Feature 002 FR-020
-  // and FR-021, spec.md Backward Compatibility). The deadline lists still sit below the tiles.
-  it('keeps the deadline lists below the tiles', async () => {
-    mockFetch({ '/api/dashboard/summary': summary, '/api/dashboard': lists });
+  it('keeps the milestone groups below the figures (FR-019)', async () => {
+    mockFetch(routes());
     render(<Dashboard />);
     const region = await tiles();
     const overdue = await screen.findByRole('region', { name: 'Overdue' });
-    expect(screen.getByText('No missing updates.')).toBeInTheDocument();
+    expect(within(overdue).getByRole('status')).toHaveTextContent('No overdue milestones');
     expect(region.compareDocumentPosition(overdue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

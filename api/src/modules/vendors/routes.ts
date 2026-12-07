@@ -387,7 +387,11 @@ vendorRouter.get(
     res.json({
       ...vendor,
       // Feature 005 FR-018: the sections the vendor works on in each project.
-      links: vendor.links.map((link) => ({ ...link, assignment_status: statusOf(vendor.id, link.project_id), sections: sectionsOf(vendor.id, link.project_id) })),
+      links: vendor.links.map((link) => {
+        // VM-004-FR-006, FR-011: the vendor's assignment status and the milestones it is responsible for on that project.
+        const { status, milestones } = statusOf(vendor.id, link.project_id);
+        return { ...link, assignment_status: status, responsible_milestones: milestones, sections: sectionsOf(vendor.id, link.project_id) };
+      }),
       past_links: past.map((link) => ({
         id: link.id,
         project_id: link.project.id,

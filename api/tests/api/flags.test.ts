@@ -54,7 +54,8 @@ describe('timeline flags', () => {
     expect(flags['D+7']).toEqual([{ type: 'DUE_SOON' }]);
     expect(flags['D+8']).toEqual([]);
     expect(flags['Done last week']).toEqual([]);
-    expect(flags['Stale 8 days']).toEqual([{ type: 'MISSING_UPDATE', last_update_on: dayOffset(-8) }]);
+    // VM-004-FR-032 (SC-005): replaces the Missing update expectation; a stale item carries no flag.
+    expect(flags['Stale 8 days']).toEqual([]);
     expect(flags['Updated 7 days ago']).toEqual([]);
   });
 
@@ -66,11 +67,9 @@ describe('timeline flags', () => {
     await insertProgressUpdate({ itemId: soon.id, status: 'IN_PROGRESS', actorId: admin.id, createdAt: indiaNoon(dayOffset(-8)) });
 
     const flags = await flagsByName(session, project.id);
-    expect(flags['Late and stale']).toEqual([
-      { type: 'OVERDUE', days_overdue: 2 },
-      { type: 'MISSING_UPDATE', last_update_on: dayOffset(-8) },
-    ]);
-    expect(flags['Soon and stale']).toEqual([{ type: 'DUE_SOON' }, { type: 'MISSING_UPDATE', last_update_on: dayOffset(-8) }]);
+    // VM-004-FR-032 (SC-005): the Missing update flag is no longer one of them.
+    expect(flags['Late and stale']).toEqual([{ type: 'OVERDUE', days_overdue: 2 }]);
+    expect(flags['Soon and stale']).toEqual([{ type: 'DUE_SOON' }]);
   });
 
   // VM-002 T029 supersedes the write half of "follows deadline changes and new updates": legacy deadlines and updates can
@@ -84,7 +83,8 @@ describe('timeline flags', () => {
 
     const stale = await createTimelineItem(admin.id, { projectId: project.id, name: 'Stale', deadline: dayOffset(30) });
     await insertProgressUpdate({ itemId: stale.id, status: 'IN_PROGRESS', actorId: admin.id, createdAt: indiaNoon(dayOffset(-9)) });
-    expect((await flagsByName(session, project.id))['Stale']).toEqual([{ type: 'MISSING_UPDATE', last_update_on: dayOffset(-9) }]);
+    // VM-004-FR-032 (SC-005): no Missing update flag before or after the newer update.
+    expect((await flagsByName(session, project.id))['Stale']).toEqual([]);
     await insertProgressUpdate({ itemId: stale.id, status: 'IN_PROGRESS', actorId: admin.id });
     expect((await flagsByName(session, project.id))['Stale']).toEqual([]);
   });

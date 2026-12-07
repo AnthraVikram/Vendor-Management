@@ -145,7 +145,7 @@ describe('focus after removing a vendor from the project (NFR-003, T048 O1)', ()
 describe('project vendors assignment status (US3)', () => {
   it('shows each assignment status as text on the vendor card (T023)', async () => {
     const statuses: [string, string][] = [
-      ['NO_ACTIVITIES', 'No activities'],
+      ['NO_MILESTONES', 'No milestones'],
       ['NOT_STARTED', 'Not started'],
       ['IN_PROGRESS', 'In progress'],
       ['DELAYED', 'Delayed'],

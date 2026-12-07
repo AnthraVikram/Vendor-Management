@@ -298,7 +298,7 @@ describe('vendor profile sections (US2-8)', () => {
           project_count: 1, past_links: [],
           links: [{
             id: 'l1', project_id: 'p1', project_name: 'Lake House', project_status: 'ACTIVE', project_archived: false,
-            role_on_project: null, scope_of_work: null, note: null, assignment_status: 'NO_ACTIVITIES',
+            role_on_project: null, scope_of_work: null, note: null, assignment_status: 'NO_MILESTONES',
             sections: [{ id: 's2', name: 'Execution', role_in_section: 'Lead carpenter' }, { id: 's3', name: 'Site Coordination', role_in_section: null }],
           }],
         });

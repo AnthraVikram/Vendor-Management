@@ -268,3 +268,71 @@ describe('project board at 50 milestones and 500 tasks (VM-002 R-05)', () => {
     expect(sorted[4]).toBeLessThan(BOARD_BUDGET_MS);
   }, 120000);
 });
+
+// VM-004 T022 (plan, Performance; technical recommendation): the dashboard at 200 active projects with VM-002
+// milestones and tasks. The dashboard and overview answer within the 2-second page budget; each bottom-panel feed page
+// (FR-034) within 500 ms, including a later page reached by cursor.
+describe('VM-004 dashboard at 200 active projects (T022)', () => {
+  const ACTIVE_PROJECTS = 200;
+  const MILESTONES_PER_PROJECT = 10;
+  const TASKS_PER_MILESTONE = 3;
+  const PAGE_BUDGET_MS = 2000;
+  const FEED_BUDGET_MS = 500;
+
+  beforeAll(async () => {
+    await resetDatabase();
+    const admin = await createUser({ email: 'admin@example.com', name: 'Asha Admin' });
+    client = (await signIn('admin@example.com')).client;
+    const stamp = { createdById: admin.id, updatedById: admin.id };
+    const today = todayInIndia();
+    const vendorIds = Array.from({ length: 300 }, () => randomUUID());
+    await prisma.vendor.createMany({ data: vendorIds.map((id, index) => ({ id, name: `Vendor ${index}`, phone: `96${String(index).padStart(8, '0')}`, gstRegistered: false, ...stamp })) });
+    const projectIds = Array.from({ length: ACTIVE_PROJECTS }, () => randomUUID());
+    await prisma.project.createMany({
+      data: projectIds.map((id, index) => ({ id, name: `Project ${String(index).padStart(3, '0')}`, status: 'ACTIVE' as const, expectedCompletionDate: toDateColumn(addDays(today, (index % 40) - 10)), ...stamp })),
+    });
+    const links = projectIds.flatMap((projectId, index) => [0, 1, 2].map((slot) => ({ projectId, vendorId: vendorIds[(index * 3 + slot) % vendorIds.length], ...stamp })));
+    await prisma.vendorProjectLink.createMany({ data: links });
+    const milestones = projectIds.flatMap((projectId, projectIndex) =>
+      Array.from({ length: MILESTONES_PER_PROJECT }, (_, slot) => ({
+        id: randomUUID(), projectId, name: `Milestone ${slot}`, targetDate: slot === 9 ? null : toDateColumn(addDays(today, slot * 6 - 12)),
+        responsibleKind: slot % 4 === 0 ? ('FIRM_TEAM' as const) : ('VENDORS' as const), vendorId: links[projectIndex * 3 + (slot % 3)].vendorId,
+      })));
+    await prisma.milestone.createMany({ data: milestones.map(({ vendorId: _vendor, ...row }) => ({ ...row, ...stamp })) });
+    await prisma.milestoneVendor.createMany({ data: milestones.filter((row) => row.responsibleKind === 'VENDORS').map((row) => ({ milestoneId: row.id, vendorId: row.vendorId, ...stamp })) });
+    const tasks = milestones.flatMap((milestone, index) =>
+      Array.from({ length: TASKS_PER_MILESTONE }, (_, slot) => ({ id: randomUUID(), projectId: milestone.projectId, milestoneId: milestone.id, name: `Task ${slot}`, status: (['DONE', 'IN_PROGRESS', 'NOT_STARTED'] as const)[(index + slot) % 3], ...stamp })));
+    await prisma.task.createMany({ data: tasks });
+    await prisma.taskStatusChange.createMany({ data: tasks.filter((task) => task.status !== 'NOT_STARTED').map((task) => ({ taskId: task.id, oldStatus: 'NOT_STARTED' as const, newStatus: task.status, source: 'STAFF' as const, ...stamp })) });
+    await prisma.delay.createMany({ data: milestones.filter((_, index) => index % 5 === 0).map((row, index) => ({ projectId: row.projectId, milestoneId: row.id, reason: `Delay ${index}`, createdAt: new Date(Date.now() - index * 60_000), ...stamp })) });
+    await prisma.coordinationIssue.createMany({ data: milestones.filter((_, index) => index % 5 === 1).map((row, index) => ({ projectId: row.projectId, milestoneId: row.id, description: `Issue ${index}`, createdAt: new Date(Date.now() - index * 60_000 - 30_000), ...stamp })) });
+    await prisma.historyEntry.createMany({ data: projectIds.flatMap((projectId, index) => Array.from({ length: 10 }, (_, slot) => ({ projectId, action: 'EDITED' as const, createdAt: new Date(Date.now() - (index * 10 + slot) * 1000), ...stamp }))) });
+  }, 300_000);
+
+  it('has the volume the recommendation names', async () => {
+    expect(await prisma.project.count({ where: { archived: false } })).toBe(ACTIVE_PROJECTS);
+    expect(await prisma.task.count()).toBe(ACTIVE_PROJECTS * MILESTONES_PER_PROJECT * TASKS_PER_MILESTONE);
+  });
+
+  it.each([
+    ['Dashboard milestones and attention', '/api/dashboard', PAGE_BUDGET_MS],
+    ['Dashboard overview', '/api/dashboard/overview', PAGE_BUDGET_MS],
+    ['Delays and issues feed, first page', '/api/dashboard/feeds/delays-issues', FEED_BUDGET_MS],
+    ['Activity feed, first page', '/api/dashboard/feeds/activity', FEED_BUDGET_MS],
+    ['Recently updated feed, first page', '/api/dashboard/feeds/recently-updated', FEED_BUDGET_MS],
+  ] as const)('%s answers within budget', async (name, url, budget) => {
+    const runs = await timings(url);
+    console.log(`VM-004 T022 ${name}: ${runs.join(', ')} ms (max ${Math.max(...runs)} ms)`);
+    for (const ms of runs) expect(ms, `${name} took ${ms} ms`).toBeLessThan(budget);
+  });
+
+  it('answers a later feed page, reached by cursor, within 500 ms', async () => {
+    for (const feed of ['delays-issues', 'activity', 'recently-updated']) {
+      let cursor = (await client.get(`/api/dashboard/feeds/${feed}`)).body.next_cursor as string;
+      cursor = (await client.get(`/api/dashboard/feeds/${feed}`).query({ cursor })).body.next_cursor as string;
+      const runs = await timings(`/api/dashboard/feeds/${feed}?cursor=${encodeURIComponent(cursor)}`);
+      console.log(`VM-004 T022 ${feed} third page: ${runs.join(', ')} ms`);
+      for (const ms of runs) expect(ms, `${feed} page took ${ms} ms`).toBeLessThan(FEED_BUDGET_MS);
+    }
+  });
+});

@@ -7,7 +7,7 @@ import { ForgotPassword } from './pages/forgot-password';
 import { ForcedPasswordChange, VerifyContactGate } from './pages/account-gates';
 import { ProfilePage } from './pages/profile';
 import { Vendors } from './pages/vendors';
-import { VendorDetail } from './pages/vendor-detail';
+import { VendorWorkspace } from './pages/vendor-workspace';
 import { Projects } from './pages/projects';
 import { ProjectDetail } from './pages/project-detail';
 import { StaffPage } from './pages/staff';
@@ -120,6 +120,7 @@ function App() {
   const importRunId = new URLSearchParams(projectQuery).get('run') ?? undefined;
   const projectStatus = new URLSearchParams(projectQuery).get('status') ?? undefined;
   const projectProgress = new URLSearchParams(projectQuery).get('progress') ?? undefined;
+  const projectHealth = new URLSearchParams(projectQuery).get('health') ?? undefined;
   const advanceScope = new URLSearchParams(projectQuery).get('scope') === 'month' ? 'month' : 'all';
   // Feature 005 FR-021, FR-024: dashboard links open a list in a given view, or with its add form open.
   const listView = (['active', 'archived'] as const).find((view) => view === new URLSearchParams(projectQuery).get('view'));
@@ -177,13 +178,14 @@ function App() {
       {trail ? <div className="crumb-bar"><Breadcrumbs trail={trail} /></div> : null}
       <div className="notice-region" role="status" aria-live="polite">{notice ? <p className="success-message">{notice}</p> : null}</div>
       <main className={trail ? 'content has-crumbs' : 'content'}>
-      {path.startsWith('/vendors/') && vendorId ? <VendorDetail id={vendorId} onTitle={reportTitle} /> : null}
+      {/* VM-004-FR-036: the vendor workspace at 1150 px and wider; the profile page alone below that. */}
+      {path.startsWith('/vendors/') && vendorId ? <VendorWorkspace id={vendorId} onTitle={reportTitle} /> : null}
       {projectPath === '/vendors' ? <Vendors key={projectQuery} add={addOpen} view={listView} openVendor={(id) => { window.location.hash = `/vendors/${id}`; }} /> : null}
       {path === '/vendors/import' ? <VendorImport /> : null}
       {projectPath === '/vendor-imports' ? <VendorImports key={importRunId ?? ''} runId={importRunId} /> : null}
       {path === '/dashboard' ? <Dashboard name={me.name} /> : null}
       {projectPath.startsWith('/projects/') && projectId ? <ProjectDetail key={`${projectId}:${focusItemId ?? ''}`} id={projectId} itemId={focusItemId} tab={projectTab} view={boardView} milestoneId={boardMilestone} taskId={boardTask} onTitle={reportTitle} /> : null}
-      {projectPath === '/projects' ? <Projects key={projectQuery} status={projectStatus} progress={projectProgress} add={addOpen} view={listView} openProject={(id) => { window.location.hash = `/projects/${id}`; }} /> : null}
+      {projectPath === '/projects' ? <Projects key={projectQuery} status={projectStatus} progress={projectProgress} health={projectHealth} add={addOpen} view={listView} openProject={(id) => { window.location.hash = `/projects/${id}`; }} /> : null}
       {projectPath === '/client-advances' ? <ClientAdvances scope={advanceScope} /> : null}
       {path === '/staff' ? <StaffPage currentUserId={me.id} /> : null}
       {path === '/profile' ? <ProfilePage me={me} onChanged={setMe} /> : null}

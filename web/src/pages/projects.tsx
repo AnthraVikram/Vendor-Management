@@ -51,12 +51,15 @@ export function Projects({
   openProject,
   status: statusFilter,
   progress: progressFilter,
+  health: healthFilter,
   add = false,
   view: linkedView,
 }: {
   openProject: (id: string) => void;
   status?: string;
   progress?: string;
+  // VM-004-FR-035: a part of the dashboard health chart opens the projects with that health (#/projects?health=DELAYED).
+  health?: string;
   add?: boolean;
   view?: ListView;
 }) {
@@ -83,6 +86,7 @@ export function Projects({
   const [error, setError] = useState('');
   const nameInput = useRef<HTMLInputElement>(null);
   const progressInLink = progressFilter === 'in_progress' ? progressFilter : undefined;
+  const healthInLink = healthFilter && ['ONGOING', 'DELAYED', 'COMPLETED'].includes(healthFilter) ? healthFilter : undefined;
   const dirty = formOpen && [name, clientName, siteLocation, description, startDate, expectedCompletionDate].some((value) => value.trim() !== '');
   useUnsavedGuard(dirty);
 
@@ -94,6 +98,7 @@ export function Projects({
     const params = new URLSearchParams();
     if (statusFilter) params.set('status', statusFilter);
     if (progressInLink) params.set('progress', progressInLink);
+    if (healthInLink) params.set('health', healthInLink);
     if (q.trim()) params.set('q', q.trim());
     if (hasOverdue) params.set('has_overdue', 'true');
     if (dueWithinWeek) params.set('due_within_7', 'true');
@@ -110,7 +115,7 @@ export function Projects({
           active: countHeader(headers, 'X-Active-Count', view === 'active' ? shown.length : 0),
           archived: countHeader(headers, 'X-Archived-Count', view === 'archived' ? shown.length : 0),
         });
-        setNarrowed(Boolean(statusFilter || progressInLink || q.trim() || hasOverdue || dueWithinWeek));
+        setNarrowed(Boolean(statusFilter || progressInLink || healthInLink || q.trim() || hasOverdue || dueWithinWeek));
         setLoaded(true);
       })
       .catch((caught: Error) => setError(caught.message));
@@ -188,6 +193,11 @@ export function Projects({
           Showing projects in progress only. <a href="#/projects">Show all projects</a>
         </p>
       ) : null}
+      {healthInLink ? (
+        <p className="notice">
+          Showing {healthInLink === 'DELAYED' ? 'Delayed' : healthInLink === 'ONGOING' ? 'Ongoing' : 'Completed'} projects only. <a href="#/projects">Show all projects</a>
+        </p>
+      ) : null}
       {/* Screenshot 122809: search beside filter chips on one row, then the list in one card (SET-26). */}
       <div className="filter-row">
         <form className="filter-form" onSubmit={filter} aria-label="Project filters">
@@ -200,11 +210,11 @@ export function Projects({
             <ViewSwitch view={prefs.view} active={counts.active} archived={counts.archived} onChange={(view) => changePrefs({ view })} />
             <label className={`filter-chip${hasOverdue ? ' is-selected' : ''}`}>
               <input type="checkbox" checked={hasOverdue} onChange={(event) => setHasOverdue(event.target.checked)} />
-              <span>Has overdue items</span>
+              <span>Has overdue milestones</span>
             </label>
             <label className={`filter-chip${dueWithinWeek ? ' is-selected' : ''}`}>
               <input type="checkbox" checked={dueWithinWeek} onChange={(event) => setDueWithinWeek(event.target.checked)} />
-              <span>Has items due in the next 7 days</span>
+              <span>Has milestones due in the next 7 days</span>
             </label>
           </div>
           <button type="submit" className="secondary">Apply filters</button>
@@ -225,42 +235,52 @@ export function Projects({
         {!loaded ? (
           <Skeleton label="Loading projects" />
         ) : projects.length > 0 ? (
-          <div className="table-wrap list-table">
+          // VM-004 approved Option A (2026-12-07): 8 columns from 1150 px, project cards below (two per row from 701 px).
+          // Related facts share a cell; nothing is removed. Every cell keeps its data-label for the card layout.
+          <div className="table-wrap list-table project-table">
             <table aria-label="Projects">
               <thead>
                 <tr>
                   <th>Project</th>
                   <th>Client</th>
-                  <th>Site</th>
                   <th>Status</th>
-                  <th>Start date</th>
-                  <th>Expected completion</th>
+                  <th>Dates</th>
                   <th className="count">Vendors</th>
                   <th>Progress</th>
                   <th>Health</th>
-                  <th className="count">Overdue</th>
-                  <th>Next deadline</th>
+                  <th>Milestones</th>
                 </tr>
               </thead>
               <tbody>
                 {projects.map((project) => (
                   <tr key={project.id} className={project.archived ? 'is-archived' : undefined}>
-                    <td data-label="Project"><button type="button" className="link-button" onClick={() => openProject(project.id)}>{project.name}</button></td>
+                    <td data-label="Project" className="cell-name">
+                      <button type="button" className="link-button" onClick={() => openProject(project.id)}>{project.name}</button>
+                      <span className="cell-sub">{project.site_location ?? 'Site not set'}</span>
+                    </td>
                     <td data-label="Client">{project.client_name ?? <NotSet />}</td>
-                    <td data-label="Site">{project.site_location ?? <NotSet />}</td>
                     <td data-label="Status">
                       <span className="page-meta">
                         <ProjectStatusBadge status={project.status} />
                         {project.archived ? <ArchivedBadge /> : null}
                       </span>
                     </td>
-                    <td data-label="Start date">{project.start_date ? formatDate(project.start_date) : <NotSet />}</td>
-                    <td data-label="Expected completion">{project.expected_completion_date ? formatDate(project.expected_completion_date) : <NotSet />}</td>
+                    <td data-label="Dates">
+                      <span className="cell-pair">
+                        <span><small>Start</small> {project.start_date ? formatDate(project.start_date) : <NotSet />}</span>
+                        <span><small>Expected</small> {project.expected_completion_date ? formatDate(project.expected_completion_date) : <NotSet />}</span>
+                      </span>
+                    </td>
                     <td data-label="Vendors" className="count">{project.vendor_count === 1 ? '1 vendor' : `${project.vendor_count ?? 0} vendors`}</td>
                     <td data-label="Progress">{project.progress ? <ProgressMeter progress={project.progress} /> : null}</td>
                     <td data-label="Health">{project.health ? <HealthBadge health={project.health} /> : null}</td>
-                    <td data-label="Overdue" className="count">{project.overdue_count ? `${project.overdue_count} overdue` : <span className="muted">None</span>}</td>
-                    <td data-label="Next deadline">{project.next_deadline ? formatDate(project.next_deadline) : <span className="muted">None</span>}</td>
+                    {/* VM-004 T038 (FR-031, VM-005-FR-039): overdue milestones and the earliest open milestone target date. */}
+                    <td data-label="Milestones">
+                      <span className="cell-pair">
+                        <span className={project.overdue_count ? 'overdue-count' : 'muted'}>{project.overdue_count ? `${project.overdue_count} overdue` : 'None overdue'}</span>
+                        <span>{project.next_deadline ? <><small>Target date</small> {formatDate(project.next_deadline)}</> : <span className="muted">No target date</span>}</span>
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
