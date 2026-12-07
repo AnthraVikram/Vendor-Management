@@ -129,6 +129,8 @@ const listQuerySchema = z.object({
   due_within_7: z.enum(['true'], { message: 'Use due_within_7=true or leave it out.' }).optional(),
   // Feature 005 FR-020, FR-021: the dashboard's "Projects in progress" count opens this list.
   progress: z.enum(['in_progress'], { message: 'Use progress=in_progress or leave it out.' }).optional(),
+  // VM-004-FR-035: each part of the dashboard health chart opens the projects with that health (SC-001).
+  health: z.enum(['ONGOING', 'DELAYED', 'COMPLETED'], { message: 'Use health=ONGOING, DELAYED or COMPLETED, or leave it out.' }).optional(),
   sort: z.enum(['name', 'status', 'expected_completion', 'progress'], { message: 'Sort by name, status, expected completion or progress.' }).optional(),
 }).merge(listViewSchema);
 
@@ -161,7 +163,7 @@ projectRouter.get(
   asyncRoute(async (req, res) => {
     const includeArchived = req.query.include_archived === 'true';
     // An optional status narrows the list for the dashboard project tiles (US4-6).
-    const { status, q, has_overdue: hasOverdue, due_within_7: dueWithinWeek, progress, sort, ...view } = listQuerySchema.parse(req.query);
+    const { status, q, has_overdue: hasOverdue, due_within_7: dueWithinWeek, progress, health, sort, ...view } = listQuerySchema.parse(req.query);
     // Both views are read, so the Active and Archived counts can be given for the same search and filters (FR-026).
     const projects = await prisma.project.findMany({
       where: {
@@ -188,7 +190,8 @@ projectRouter.get(
       .map((project) => ({ project, figures: projectFigures(project, today) }))
       .filter(({ figures }) => !hasOverdue || figures.overdue_count > 0)
       .filter(({ project }) => !dueWithinWeek || hasMilestoneDueWithinWeek(project, today))
-      .filter(({ project, figures }) => !progress || isInProgress(project, figures.progress));
+      .filter(({ project, figures }) => !progress || isInProgress(project, figures.progress))
+      .filter(({ figures }) => !health || figures.health === health);
     const sorted =
       sort === 'status'
         ? sortBy(rows, ({ project }) => STATUS_ORDER[project.status])

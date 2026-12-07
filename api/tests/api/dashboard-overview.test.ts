@@ -71,6 +71,12 @@ describe('dashboard counts (US3-1, FR-020)', () => {
       projects_in_progress: 2,
       projects_archived: 1,
     });
+    // VM-004-FR-035: health over non-archived projects, and each part opens the projects with that health (SC-001).
+    expect(response.body.health).toEqual({ ONGOING: 5, DELAYED: 0, COMPLETED: 1 });
+    for (const [health, count] of Object.entries(response.body.health as Record<string, number>)) {
+      expect((await client.get('/api/projects').query({ health })).body, health).toHaveLength(count);
+    }
+    expect((await client.get('/api/projects').query({ health: 'LATE' })).status).toBe(400);
   });
 
   // VM-004 (SC-005): replaces "leaves the Feature 003 summary and the Feature 004 dashboard responses as they were".
@@ -83,7 +89,7 @@ describe('dashboard counts (US3-1, FR-020)', () => {
     const dashboard = await client.get('/api/dashboard');
     expect(Object.keys(dashboard.body).sort()).toEqual(['attention_projects', 'milestones', 'today']);
     const overview = await client.get('/api/dashboard/overview');
-    expect(Object.keys(overview.body).sort()).toEqual(['counts', 'progress']);
+    expect(Object.keys(overview.body).sort()).toEqual(['counts', 'health', 'progress']);
   });
 });
 

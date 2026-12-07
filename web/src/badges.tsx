@@ -60,14 +60,14 @@ export function ImportCounts({ imported, skipped, rejected, compact = false }: {
 }
 
 const ASSIGNMENT_STATUS: Record<string, string> = {
-  NO_ACTIVITIES: 'No activities',
+  NO_MILESTONES: 'No milestones',
   NOT_STARTED: 'Not started',
   IN_PROGRESS: 'In progress',
   DELAYED: 'Delayed',
   COMPLETED: 'Completed',
 };
 
-// Worked out from the vendor's timeline items (Feature 004 FR-010). The hidden prefix tells it apart from the
+// Worked out from the vendor's milestones on the project (VM-004-FR-011). The hidden prefix tells it apart from the
 // project's own status badge for screen readers, since both can read "Completed".
 export function AssignmentStatusBadge({ status }: { status: string }) {
   return <StatusPill status={status} label={ASSIGNMENT_STATUS[status] ?? status} context="Assignment status" className={`assignment-${tone(status)}`} />;
@@ -80,13 +80,13 @@ export function HealthBadge({ health }: { health: string }) {
   return <StatusPill status={health} label={HEALTH[health] ?? health} context="Health" />;
 }
 
-// Done items out of all non-archived items (FR-016). The text carries the meaning; the bar only repeats it.
+// VM-002 progress, "N of M tasks done" (VM-004-FR-016). The text carries the meaning; the bar only repeats it.
 export function ProgressMeter({ progress }: { progress: { done: number; total: number } }) {
-  if (progress.total === 0) return <span className="muted">No activities yet</span>;
+  if (progress.total === 0) return <span className="muted">No tasks yet</span>;
   const percent = Math.round((progress.done / progress.total) * 100);
   return (
     <span className="progress-meter">
-      <span>{progress.done} of {progress.total} items done</span>
+      <span>{progress.done} of {progress.total} tasks done</span>
       <span className="progress-bar" aria-hidden="true"><span style={{ width: `${percent}%` }} /></span>
     </span>
   );

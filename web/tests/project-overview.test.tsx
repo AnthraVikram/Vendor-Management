@@ -13,17 +13,18 @@ function badgeText(text: string) {
 
 const history = { record: { created_at: '2026-10-24T05:00:00.000Z', created_by: { id: 'u1', name: 'Asha' }, updated_at: '2026-10-24T05:00:00.000Z', updated_by: { id: 'u1', name: 'Asha' } }, entries: [] };
 
-function upcomingItem(index: number, deadline: string) {
-  return { id: `i${index}`, name: `Item ${index}`, item_type: 'ACTIVITY', deadline, status: 'NOT_STARTED', flags: [] };
+// VM-004-FR-018: the overview's next milestones, with their VM-002 figures (replaces the Feature 004 upcoming items).
+function upcomingMilestone(index: number, target: string, extra: Record<string, unknown> = {}) {
+  return { id: `m${index}`, name: `Milestone ${index}`, target_date: target, status: 'NOT_STARTED', progress: { done: 0, total: 3, percent: 0 }, overdue_days: null, responsible_kind: 'VENDORS', vendors: [{ id: 'v1', name: 'Sri Electricals', archived: false }], ...extra };
 }
 
 function project(overrides: Record<string, unknown> = {}) {
   return {
     id: 'p1', name: 'Lake House', status: 'ACTIVE', archived: false, client_name: 'Mehta Family', site_location: 'Pune', description: 'Lakeside home',
     start_date: '2026-11-01', expected_completion_date: '2026-12-20', health: 'DELAYED',
-    progress: { done: 12, total: 20 }, overdue_count: 2, after_completion_count: 2, completed_on: null,
-    // Deadlines 2026-11-02 to 2026-11-06, so none equals the start date shown in the same overview.
-    upcoming: [1, 2, 3, 4, 5].map((index) => upcomingItem(index, `2026-11-0${index + 1}`)),
+    progress: { done: 12, total: 20, percent: 60 }, overdue_count: 2, completed_on: null,
+    // Target dates 2026-11-02 to 2026-11-06, so none equals the start date shown in the same overview.
+    upcoming: [1, 2, 3, 4, 5].map((index) => upcomingMilestone(index, `2026-11-0${index + 1}`, index === 1 ? { status: 'IN_PROGRESS', overdue_days: 31, progress: { done: 1, total: 3, percent: 33 }, vendors: [{ id: 'v1', name: 'Sri Electricals', archived: false }, { id: 'v2', name: 'AquaFix Plumbing', archived: false }] } : {})),
     links: [], past_links: [], schedules: [],
     ...overrides,
   };
@@ -63,57 +64,50 @@ function mockFetch(body: unknown, items: unknown[] = [timelineItem]) {
 }
 
 describe('project overview', () => {
-  it('shows the project facts, health, progress, overdue count and up to 5 upcoming items (US5-6, FR-009a)', async () => {
+  // VM-004 (FR-018, SET-30, SET-31; approved T024-H; SC-005): replaces "shows the project facts, health, progress,
+  // overdue count and up to 5 upcoming items", "says No activities yet" and the after-completion notice. The header and
+  // the side column already show completion date, progress, milestones completed and the overdue count.
+  it('shows the start date, description and up to 5 open milestones on a dated path, repeating no header figure (FR-018)', async () => {
     mockFetch(project());
-    // VM-002-FR-018: the project opens on the Board, so a test of the Overview opens that tab.
     render(<ProjectDetail id="p1" tab="overview" />);
     const overview = await screen.findByRole('region', { name: 'Overview' });
-    expect(within(overview).getByText('Mehta Family')).toBeInTheDocument();
-    expect(within(overview).getByText('Pune')).toBeInTheDocument();
-    // Superseded (Feature 005 FR-042, T042): dates read "9 Nov 2026" and recorded times "9 Nov 2026, 14:05".
     expect(within(overview).getByText('1 Nov 2026')).toBeInTheDocument();
-    // FR-015: the project date and item dates carry different labels.
-    expect(within(overview).getByText('Project expected completion')).toBeInTheDocument();
-    // Superseded (Feature 005 FR-042, T042): dates read "9 Nov 2026" and recorded times "9 Nov 2026, 14:05".
-    expect(within(overview).getByText('20 Dec 2026')).toBeInTheDocument();
-    expect(within(overview).getByText(badgeText('Health: Delayed'))).toBeInTheDocument();
-    expect(within(overview).getByText('12 of 20 items done')).toBeInTheDocument();
-    expect(within(overview).getByText('2 overdue items')).toBeInTheDocument();
-    expect(within(overview).getByText('2 items are due after the expected completion date')).toBeInTheDocument();
-
-    const upcoming = within(overview).getByRole('list', { name: 'Upcoming items' });
-    const links = within(upcoming).getAllByRole('link');
-    expect(links).toHaveLength(5);
-    expect(links[0]).toHaveTextContent('Item 1');
-    expect(links[0]).toHaveAttribute('href', '#/projects/p1?item=i1');
-    expect(within(upcoming).getAllByText('Deadline')).toHaveLength(5);
+    expect(within(overview).getByText('Lakeside home')).toBeInTheDocument();
+    const path = within(overview).getByRole('list', { name: 'Upcoming milestones' });
+    const stops = within(path).getAllByRole('listitem').filter((item) => item.querySelector('.path-top'));
+    expect(stops).toHaveLength(5);
+    const first = within(stops[0]);
+    expect(first.getByRole('link', { name: 'Milestone 1' })).toHaveAttribute('href', '#/projects/p1?tab=board&milestone=m1');
+    expect(first.getByText(badgeText('Milestone status: In Progress'))).toBeInTheDocument();
+    expect(first.getByText('Overdue 31 days')).toBeInTheDocument();
+    expect(first.getByRole('link', { name: 'AquaFix Plumbing' })).toHaveAttribute('href', '#/vendors/v2');
+    expect(stops[0]).toHaveTextContent('Target date 2 Nov 2026');
+    expect(stops[0]).toHaveTextContent('1 of 3 tasks done');
+    expect(within(overview).getByText(/^Today ·/)).toBeInTheDocument();
+    // Nothing the header and side column already show, and no task dates or after-completion notice (FR-032, SET-31).
+    expect(within(overview).queryByText(/items? done|overdue items?|Health|Deadline|due after the expected completion date/i)).toBeNull();
   });
 
-  it('says "No activities yet" with no bar when the project has no items (US5-7, FR-016a)', async () => {
-    mockFetch(project({ progress: { done: 0, total: 0 }, overdue_count: 0, after_completion_count: 0, upcoming: [] }));
-    // VM-002-FR-018: the project opens on the Board, so a test of the Overview opens that tab.
+  it('says so when there is no open milestone with a target date', async () => {
+    mockFetch(project({ progress: { done: 0, total: 0, percent: 0 }, overdue_count: 0, upcoming: [] }));
     render(<ProjectDetail id="p1" tab="overview" />);
     const overview = await screen.findByRole('region', { name: 'Overview' });
-    expect(within(overview).getByText('No activities yet')).toBeInTheDocument();
-    expect(within(overview).queryByText(/items done/)).toBeNull();
-    expect(within(overview).queryByText(/due after the expected completion date/)).toBeNull();
+    expect(within(overview).getByText(/No open milestones with a target date/)).toBeInTheDocument();
+    expect(within(overview).getByRole('link', { name: 'Open the board' })).toHaveAttribute('href', '#/projects/p1?tab=board');
   });
 
-  it('shows when a Completed project was completed, or just "Completed" when history has no date (US5-12, US5-13, FR-014a)', async () => {
-    mockFetch(project({ status: 'COMPLETED', health: 'COMPLETED', completed_on: '2026-12-03' }));
-    // VM-002-FR-018: the project opens on the Board, so a test of the Overview opens that tab.
+  it('shows when a Completed project was completed, or just "Completed" when history has no date (US5-12, US5-13, VM-001-FR-055)', async () => {
+    mockFetch(project({ status: 'COMPLETED', health: 'COMPLETED', completed_on: '2026-12-03', upcoming: [] }));
     const { unmount } = render(<ProjectDetail id="p1" tab="overview" />);
     const overview = await screen.findByRole('region', { name: 'Overview' });
-    // Superseded (Feature 005 FR-042, T042): dates read "9 Nov 2026" and recorded times "9 Nov 2026, 14:05".
-    expect(within(overview).getByText('Completed on 3 Dec 2026')).toBeInTheDocument();
+    expect(within(overview).getByText('Completed on')).toBeInTheDocument();
+    expect(within(overview).getByText('3 Dec 2026')).toBeInTheDocument();
     unmount();
 
-    mockFetch(project({ status: 'COMPLETED', health: 'COMPLETED', completed_on: null }));
-    // VM-002-FR-018: the project opens on the Board, so a test of the Overview opens that tab.
+    mockFetch(project({ status: 'COMPLETED', health: 'COMPLETED', completed_on: null, upcoming: [] }));
     render(<ProjectDetail id="p1" tab="overview" />);
     const again = await screen.findByRole('region', { name: 'Overview' });
     expect(within(again).getByText('Completed', { selector: 'dd' })).toBeInTheDocument();
-    expect(within(again).queryByText(/Completed on/)).toBeNull();
   });
 
   it('edits every project field through PATCH (US5-9, Feature 001 T078)', async () => {
@@ -140,16 +134,19 @@ describe('project overview', () => {
 
   // VM-002 T019, T029 supersede the per-item marker on the former Timeline tab: that tab is now the Board's read-only
   // "Earlier timeline records" (SET-28). The Overview's count of items due after completion (FR-015b) is kept.
-  it('says how many items are due after the project completion date (US5-14, FR-015b)', async () => {
-    mockFetch(project());
+  // SET-31 (SC-005): replaces "says how many items are due after the project completion date". The notice is excluded
+  // from VM-004: even with milestones after the expected completion date, the overview shows no such notice.
+  it('shows no notice about milestones after the expected completion date (SET-31)', async () => {
+    mockFetch(project({ expected_completion_date: '2026-11-03' }));
     render(<ProjectDetail id="p1" tab="overview" />);
     const overview = await screen.findByRole('region', { name: 'Overview' });
-    expect(within(overview).getByText('2 items are due after the expected completion date')).toBeInTheDocument();
+    expect(within(overview).getAllByRole('link', { name: /Milestone \d/ })).toHaveLength(5);
+    expect(screen.queryByText(/after the expected completion date/)).toBeNull();
   });
 
   // VM-002 T013 supersedes the empty Timeline tab: an empty Board says so and offers to add, with focus in the form.
   it('says the board is empty and offers to add a milestone, focusing the form (FR-031)', async () => {
-    mockFetch(project({ upcoming: [], progress: { done: 0, total: 0 } }), []);
+    mockFetch(project({ upcoming: [], progress: { done: 0, total: 0, percent: 0 } }), []);
     render(<ProjectDetail id="p1" />);
     const board = await screen.findByRole('region', { name: 'Milestones and tasks' });
     expect(within(board).getByText(/No milestones or tasks yet/)).toBeInTheDocument();

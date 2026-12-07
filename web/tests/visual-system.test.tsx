@@ -168,7 +168,7 @@ describe('every marker carries words (FR-028, FR-036)', () => {
         {['PLANNED', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'SOMETHING_NEW'].map((status) => <ProjectStatusBadge key={status} status={status} />)}
         {['AVAILABLE', 'LIMITED', 'UNAVAILABLE'].map((value) => <AvailabilityBadge key={value} availability={value} />)}
         <AvailabilityBadge availability={null} />
-        {['NO_ACTIVITIES', 'NOT_STARTED', 'IN_PROGRESS', 'DELAYED', 'COMPLETED'].map((status) => <AssignmentStatusBadge key={status} status={status} />)}
+        {['NO_MILESTONES', 'NOT_STARTED', 'IN_PROGRESS', 'DELAYED', 'COMPLETED'].map((status) => <AssignmentStatusBadge key={status} status={status} />)}
         {['ONGOING', 'DELAYED', 'COMPLETED'].map((health) => <HealthBadge key={health} health={health} />)}
         <ArchivedBadge />
       </div>,

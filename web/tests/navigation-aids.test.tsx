@@ -32,15 +32,16 @@ function vendor() {
 
 const mehtaLink = {
   id: 'l1', vendor_id: 'v1', vendor_name: 'Mehta Carpentry', vendor_archived: false, vendor_phone: '9800000001', vendor_contact_person: null,
-  vendor_categories: [], role_on_project: null, scope_of_work: null, note: null, assignment_status: 'NO_ACTIVITIES', sections: [],
+  vendor_categories: [], role_on_project: null, scope_of_work: null, note: null, assignment_status: 'NO_MILESTONES', sections: [],
 };
 
 function project() {
   return {
     id: 'p1', name: 'Lake House', status: 'ACTIVE', archived: false, client_name: 'Meher Family', site_location: null, description: null,
     start_date: '2026-11-01', expected_completion_date: '2026-12-20', health: 'ONGOING', progress: { done: 0, total: 1 }, overdue_count: 0,
-    after_completion_count: 0, completed_on: null,
-    upcoming: [{ id: 'i1', name: 'Tiling', item_type: 'ACTIVITY', deadline: '2026-11-12', status: 'NOT_STARTED', flags: [] }],
+    // VM-004 (SET-31, FR-018): no after-completion count; upcoming entries are milestones.
+    completed_on: null,
+    upcoming: [{ id: 'm1', name: 'Tiling', target_date: '2026-11-12', status: 'NOT_STARTED', progress: { done: 0, total: 1, percent: 0 }, overdue_days: null, responsible_kind: 'NONE', vendors: [] }],
     links: [mehtaLink],
     past_links: [{ ...mehtaLink, id: 'l0', removed_at: '2026-11-03T05:00:00.000Z', removed_by: asha }],
     schedules: [{ id: 's1', vendor_id: 'v1', task: 'Joinery', work_date: '2026-11-02', start_time: '09:00', end_time: '10:00', required_team_size: 1, pricing_mode: 'FIXED', archived: false, conflicts: [] }],
@@ -76,9 +77,11 @@ function mockApi(extra: (url: string, init: RequestInit) => unknown = () => unde
     if (url.startsWith('/api/history?')) return json(200, history);
     if (url === '/api/dashboard/summary') return json(200, { vendors: { active: 0 }, projects: { PLANNED: 0, ACTIVE: 0, ON_HOLD: 0, COMPLETED: 0 } });
     if (url === '/api/dashboard/overview') {
-      return json(200, { counts: { vendors_all: 0, vendors_archived: 0, projects_not_archived: 0, projects_in_progress: 0, projects_archived: 0 }, progress: [], recently_updated: [], recent_activity: [] });
+      return json(200, { counts: { vendors_all: 0, vendors_archived: 0, projects_not_archived: 0, projects_in_progress: 0, projects_archived: 0 }, health: { ONGOING: 0, DELAYED: 0, COMPLETED: 0 }, progress: [] });
     }
-    if (url === '/api/dashboard') return json(200, { today: '2026-11-10', items: [], attention_projects: [], overdue: [], due_soon: [], missing_update: [], recent_delays_and_issues: [] });
+    // VM-004 (SC-005): the dashboard reads milestones and pages its bottom panels through the feeds.
+    if (url === '/api/dashboard') return json(200, { today: '2026-11-10', milestones: [], attention_projects: [] });
+    if (url.startsWith('/api/dashboard/feeds/')) return json(200, { items: [], next_cursor: null });
     if (url === '/api/projects/p1/client-advances') return json(200, { project: { id: 'p1', name: 'Lake House', client_name: null, archived: false }, net_amount: '0.00', advances: [] });
     if (url.startsWith('/api/projects/p1/timeline')) return json(200, { project: { id: 'p1', name: 'Lake House', archived: false }, items: [], archived_items: [], delays: [], coordination_issues: [] });
     return json(200, []);
@@ -214,7 +217,8 @@ describe('one date format (US7-5, FR-042)', () => {
     const { container, rerender } = render(<ProjectDetail id="p1" tab="overview" />);
     const overview = await screen.findByRole('region', { name: 'Overview' });
     expect(overview).toHaveTextContent('1 Nov 2026');
-    expect(overview).toHaveTextContent('20 Dec 2026');
+    // VM-004 (FR-018, SET-30): the expected completion date is in the header facts line, not repeated on the tab.
+    expect(container).toHaveTextContent('Completion 20 Dec 2026');
     expect(overview).toHaveTextContent('12 Nov 2026');
     expectNoIsoDates(container);
     // VM-005-FR-013 (T011): the project's areas are tabs now, so the test opens the tab it checks.
@@ -247,19 +251,20 @@ describe('one date format (US7-5, FR-042)', () => {
     unmount();
 
     const lake = { id: 'p1', name: 'Lake House' };
+    // VM-004 (SC-005): the dashboard dates are a milestone's target date and a delay's recorded time (no Missing update).
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} takeRecords() { return []; } });
     mockApi((url) => (url === '/api/dashboard'
       ? {
-        today: '2026-11-08', overdue: [], due_soon: [], attention_projects: [],
-        items: [{ id: 'i1', name: 'Joinery', item_type: 'ACTIVITY', group: 'OVERDUE', deadline: '2026-11-06', status: 'NOT_STARTED', last_update_on: null, days_overdue: 2, flags: [], project: lake, responsible: { kind: 'NONE', vendor: null, label: 'None' } }],
-        missing_update: [{ project: lake, item: { id: 'i3', name: 'Wiring' }, responsible_label: 'None', last_update_on: '2026-10-19' }],
-        recent_delays_and_issues: [{ kind: 'DELAY', id: 'd1', project: lake, item: null, responsible_label: 'None', text: 'Client away', created_at: '2026-10-27T05:00:00.000Z', created_by: asha }],
+        today: '2026-11-08', attention_projects: [],
+        milestones: [{ id: 'm1', name: 'Joinery', target_date: '2026-11-06', status: 'NOT_STARTED', progress: { done: 0, total: 1, percent: 0 }, overdue_days: 2, group: 'OVERDUE', project: lake, responsible: { kind: 'NONE', vendors: [], label: 'None' }, last_task_change_at: null }],
       }
-      : undefined));
+      : url === '/api/dashboard/feeds/delays-issues'
+        ? { items: [{ kind: 'DELAY', id: 'd1', text: 'Client away', project: lake, level: 'PROJECT', milestone: null, task: null, vendors: [], earlier_record: null, created_at: '2026-10-27T05:00:00.000Z', created_by: asha }], next_cursor: null }
+        : undefined));
     const dashboard = render(<Dashboard />);
     const page = within(dashboard.container);
-    expect(await page.findByText('Deadline 6 Nov 2026')).toBeInTheDocument();
-    expect(page.getByText('last update 19 Oct 2026')).toBeInTheDocument();
-    expect(page.getByRole('region', { name: 'Recent delays and coordination issues' })).toHaveTextContent('Asha Admin, 27 Oct 2026');
+    expect(await page.findByText('6 Nov 2026')).toBeInTheDocument();
+    expect(await page.findByText('27 Oct 2026, 10:30')).toBeInTheDocument();
     expectNoIsoDates(dashboard.container);
     dashboard.unmount();
 

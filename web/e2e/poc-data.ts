@@ -26,10 +26,11 @@ const link = (id: string, v: (typeof vendors)[number], status: string, role: str
   vendor_archived: false, role_on_project: role, scope_of_work: null, note: null, assignment_status: status,
 });
 const project = {
-  ...projects[0], description: 'Four-bedroom villa interiors', after_completion_count: 0, completed_on: null,
+  ...projects[0], description: 'Four-bedroom villa interiors', completed_on: null,
+  // VM-004 (FR-018): the next open milestones with their VM-002 figures.
   upcoming: [
-    { id: 'i1', name: 'Concealed wiring, first floor', item_type: 'ACTIVITY', deadline: '2026-12-04', status: 'IN_PROGRESS', flags: [] },
-    { id: 'i2', name: 'Modular kitchen install', item_type: 'ACTIVITY', deadline: '2026-12-15', status: 'NOT_STARTED', flags: [] },
+    { id: 'm1', name: 'Electrical, plumbing', target_date: '2026-12-04', status: 'IN_PROGRESS', progress: { done: 3, total: 5, percent: 60 }, overdue_days: null, responsible_kind: 'VENDORS', vendors: [] },
+    { id: 'm2', name: 'Modular kitchen install', target_date: '2026-12-15', status: 'NOT_STARTED', progress: { done: 0, total: 6, percent: 0 }, overdue_days: null, responsible_kind: 'VENDORS', vendors: [] },
   ],
   links: [link('l1', vendors[0], 'IN_PROGRESS', 'Tiling and stone'), link('l2', vendors[1], 'NOT_STARTED', 'Modular kitchen'), link('l3', vendors[2], 'DELAYED', 'Electrical')],
   past_links: [], schedules: [], sections: [], removed_sections: [], sections_version: 'v1',
@@ -128,14 +129,16 @@ const staff = {
 
 const progressOf = (p: (typeof projects)[number]) => ({ id: p.id, name: p.name, status: p.status, health: p.health, done: p.progress.done, total: p.progress.total, percent: Math.round((p.progress.done / p.progress.total) * 100) });
 const routes: Record<string, unknown> = {
-  '/api/dashboard': { today: '2026-12-02', items: [], attention_projects: [{ id: 'p1', name: project.name, health: 'DELAYED', progress: { done: 14, total: 22 }, overdue_count: 1, reasons: [{ type: 'OVERDUE_ITEMS', count: 1 }] }], overdue: [], due_soon: [], missing_update: [], recent_delays_and_issues: [] },
+  '/api/dashboard': { today: '2026-12-02', milestones: [], attention_projects: [{ id: 'p1', name: project.name, health: 'DELAYED', progress: { done: 14, total: 22, percent: 64 }, overdue_count: 1, reasons: [{ type: 'OVERDUE_MILESTONES', count: 1 }] }] },
   '/api/dashboard/summary': { vendors: { active: 4 }, projects: { PLANNED: 1, ACTIVE: 3, ON_HOLD: 0, COMPLETED: 1 }, projects_archived: 0, client_advances: { standing_total: '57,00,000.00', received_this_month: '5,00,000.00', month: '2026-12', labels: { standing_total: 'Client advances received', received_this_month: 'Received this month' } } },
   '/api/dashboard/overview': {
     counts: { vendors_all: 4, vendors_archived: 0, projects_not_archived: 5, projects_in_progress: 3, projects_archived: 0 },
+    health: { ONGOING: 3, DELAYED: 1, COMPLETED: 1 },
     progress: projects.filter((p) => p.progress.total).map(progressOf),
-    recently_updated: [{ id: 'p1', name: project.name, status: 'ACTIVE', updated_at: t }, { id: 'p3', name: 'Café Mosaic interiors', status: 'ACTIVE', updated_at: t }],
-    recent_activity: [{ id: 'h1', action: 'CREATED', target: { kind: 'vendor', id: 'v4', name: 'AquaFix Plumbing' }, changes: {}, details: {}, created_at: t, created_by: asha }],
   },
+  '/api/dashboard/feeds/delays-issues': { items: [], next_cursor: null },
+  '/api/dashboard/feeds/recently-updated': { items: [{ id: 'p1', name: project.name, status: 'ACTIVE', updated_at: t, progress: { done: 14, total: 22, percent: 64 }, health: 'DELAYED' }, { id: 'p3', name: 'Café Mosaic interiors', status: 'ACTIVE', updated_at: t, progress: { done: 2, total: 10, percent: 20 }, health: 'ONGOING' }], next_cursor: null },
+  '/api/dashboard/feeds/activity': { items: [{ id: 'h1', action: 'CREATED', target: { kind: 'vendor', id: 'v4', name: 'AquaFix Plumbing' }, changes: {}, details: {}, created_at: t, created_by: asha }], next_cursor: null },
   '/api/vendors': vendors,
   '/api/vendors/v1': {
     ...vendors[0], alternate_phone: null, email: 'ramesh@sritiles.example', address: 'Hosur Road, Bengaluru', services: ['Floor tiling', 'Wall tiling'], materials: ['Vitrified tiles', 'Granite'],

@@ -51,12 +51,15 @@ export function Projects({
   openProject,
   status: statusFilter,
   progress: progressFilter,
+  health: healthFilter,
   add = false,
   view: linkedView,
 }: {
   openProject: (id: string) => void;
   status?: string;
   progress?: string;
+  // VM-004-FR-035: a part of the dashboard health chart opens the projects with that health (#/projects?health=DELAYED).
+  health?: string;
   add?: boolean;
   view?: ListView;
 }) {
@@ -83,6 +86,7 @@ export function Projects({
   const [error, setError] = useState('');
   const nameInput = useRef<HTMLInputElement>(null);
   const progressInLink = progressFilter === 'in_progress' ? progressFilter : undefined;
+  const healthInLink = healthFilter && ['ONGOING', 'DELAYED', 'COMPLETED'].includes(healthFilter) ? healthFilter : undefined;
   const dirty = formOpen && [name, clientName, siteLocation, description, startDate, expectedCompletionDate].some((value) => value.trim() !== '');
   useUnsavedGuard(dirty);
 
@@ -94,6 +98,7 @@ export function Projects({
     const params = new URLSearchParams();
     if (statusFilter) params.set('status', statusFilter);
     if (progressInLink) params.set('progress', progressInLink);
+    if (healthInLink) params.set('health', healthInLink);
     if (q.trim()) params.set('q', q.trim());
     if (hasOverdue) params.set('has_overdue', 'true');
     if (dueWithinWeek) params.set('due_within_7', 'true');
@@ -110,7 +115,7 @@ export function Projects({
           active: countHeader(headers, 'X-Active-Count', view === 'active' ? shown.length : 0),
           archived: countHeader(headers, 'X-Archived-Count', view === 'archived' ? shown.length : 0),
         });
-        setNarrowed(Boolean(statusFilter || progressInLink || q.trim() || hasOverdue || dueWithinWeek));
+        setNarrowed(Boolean(statusFilter || progressInLink || healthInLink || q.trim() || hasOverdue || dueWithinWeek));
         setLoaded(true);
       })
       .catch((caught: Error) => setError(caught.message));
@@ -186,6 +191,11 @@ export function Projects({
       {progressInLink ? (
         <p className="notice">
           Showing projects in progress only. <a href="#/projects">Show all projects</a>
+        </p>
+      ) : null}
+      {healthInLink ? (
+        <p className="notice">
+          Showing {healthInLink === 'DELAYED' ? 'Delayed' : healthInLink === 'ONGOING' ? 'Ongoing' : 'Completed'} projects only. <a href="#/projects">Show all projects</a>
         </p>
       ) : null}
       {/* Screenshot 122809: search beside filter chips on one row, then the list in one card (SET-26). */}

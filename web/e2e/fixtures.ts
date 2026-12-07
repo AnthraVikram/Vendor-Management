@@ -11,7 +11,7 @@ const vendorRow = {
   id: 'v1', name: 'Sharma Interiors with a deliberately long business name for wrapping', contact_person: 'Ravi Sharma', phone: '98765 43210',
   archived: false, locations: ['Pune'], availability: 'AVAILABLE', categories: [{ id: 'c1', name: 'Carpentry' }], project_count: 2,
 };
-const vendorDetail = {
+export const vendorDetail = {
   ...vendorRow, alternate_phone: null, email: 'ravi@example.com', address: 'Pune', services: ['Wardrobes'], materials: ['Plywood'], team_size: 6,
   manpower_note: null, gst_registered: false, gstin: null, gst_legal_name: null, rates: [], notes: [], current_rating: null, import_run: null,
   links: [{ id: 'l1', project_id: 'p1', project_name: 'Lake House', project_status: 'ACTIVE', project_archived: false, role_on_project: 'Lead carpenter', scope_of_work: 'Wardrobes', note: null, assignment_status: 'IN_PROGRESS' }],
@@ -22,7 +22,7 @@ const projectRow = {
   expected_completion_date: '2026-12-20', vendor_count: 1, progress: { done: 3, total: 8 }, health: 'DELAYED', overdue_count: 2, next_deadline: '2026-12-01',
 };
 const projectDetail = {
-  ...projectRow, description: 'Lakeside home', after_completion_count: 0, completed_on: null, upcoming: [],
+  ...projectRow, description: 'Lakeside home', completed_on: null, upcoming: [],
   links: [{ id: 'l1', vendor_id: 'v1', vendor_name: 'Sharma Interiors', vendor_phone: '98765 43210', vendor_contact_person: 'Ravi Sharma', vendor_categories: [{ id: 'c1', name: 'Carpentry' }], vendor_archived: false, role_on_project: 'Lead carpenter', scope_of_work: 'Wardrobes', note: null, assignment_status: 'IN_PROGRESS' }],
   past_links: [], schedules: [], sections: [], removed_sections: [], sections_version: 'v1',
 };
@@ -86,14 +86,15 @@ const staff = {
   ],
   needs_attention: [],
 };
-const dashboard = { today: '2026-11-10', items: [], attention_projects: [], overdue: [], due_soon: [], missing_update: [], recent_delays_and_issues: [] };
+// VM-004: the dashboard reads milestones; its bottom panels page through the feeds (FR-034).
+const dashboard = { today: '2026-11-10', milestones: [], attention_projects: [] };
 const summary = { vendors: { active: 2 }, projects: { PLANNED: 1, ACTIVE: 3, ON_HOLD: 1, COMPLETED: 2 }, projects_archived: 1 };
 const overview = {
   counts: { vendors_all: 3, vendors_archived: 1, projects_not_archived: 7, projects_in_progress: 2, projects_archived: 1 },
+  health: { ONGOING: 6, DELAYED: 0, COMPLETED: 1 },
   progress: [{ id: 'p1', name: 'Lake House', status: 'ACTIVE', health: 'ONGOING', done: 3, total: 8, percent: 38 }],
-  recently_updated: [{ id: 'p1', name: 'Lake House', status: 'ACTIVE', updated_at: stamp }],
-  recent_activity: [],
 };
+const noFeed = { items: [], next_cursor: null };
 
 function answer(path: string, role: Role, signedIn: boolean): [number, unknown] {
   if (path === '/api/auth/me') {
@@ -104,6 +105,9 @@ function answer(path: string, role: Role, signedIn: boolean): [number, unknown] 
     '/api/dashboard': dashboard,
     '/api/dashboard/summary': summary,
     '/api/dashboard/overview': overview,
+    '/api/dashboard/feeds/delays-issues': noFeed,
+    '/api/dashboard/feeds/activity': noFeed,
+    '/api/dashboard/feeds/recently-updated': { items: [{ id: 'p1', name: 'Lake House', status: 'ACTIVE', updated_at: stamp, progress: { done: 3, total: 8, percent: 38 }, health: 'ONGOING' }], next_cursor: null },
     '/api/vendors': [vendorRow],
     '/api/vendors/v1': vendorDetail,
     '/api/projects': [projectRow],

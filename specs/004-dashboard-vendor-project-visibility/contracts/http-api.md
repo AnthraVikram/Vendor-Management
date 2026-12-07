@@ -18,3 +18,9 @@ JSON over `/api`; active session required; all three roles (FR-015). Money amoun
 - `cursor` is optional and opaque; omit it for the first page. A cursor that does not decode, belongs to another feed or fails validation is refused with 400 and the reason.
 - Pages are keyset pages bounded by the first page's `as_of` time (data-model, Paging cursor): following `next_cursor` to null returns every record exactly once.
 - A failed page changes nothing on the server; the client retries with the same cursor.
+
+## Added during implementation (2026-12-07)
+
+- `GET /dashboard/overview` also returns `health`: the number of non-archived projects with each FR-017 health (`ONGOING`, `DELAYED`, `COMPLETED`), for the Portfolio health bar (FR-035).
+- `GET /projects` accepts `health=ONGOING|DELAYED|COMPLETED`, so each part of the health bar opens the projects it counts (SC-001). Any other value is a 400.
+- Delays and coordination issues have no open or resolved state in VM-002 (append-only records), so feed rows carry none; the Open/Resolved pills on the illustrative T024 mock-ups are not built.

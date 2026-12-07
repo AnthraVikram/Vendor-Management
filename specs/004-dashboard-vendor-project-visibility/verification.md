@@ -65,3 +65,11 @@ Every replaced test is named in the pull request with the requirement that super
 | Project Overview tab | T024-H, J | | | | |
 | Project Vendors tab | T024-I | | | | |
 | Project header and side column | `123028`, SET-30 (unchanged) | | | | |
+
+## 7. Evidence (2026-12-07, local implementation)
+
+- **API** (guarded embedded test database, port 54329): 103 files, 762 tests, all passing, including the health filter and counts. Web: 56 files, 466 tests passing (1 skipped, as before). Scripts: 44. Playwright: 179. Lint and both typechecks clean. New: `dashboard-feeds.test.ts` (paging to the end, records added and projects changed between pages, ties, bad cursor, role visibility, SET-33 agreement with `GET /projects/:id`), `vm004-migrated-data.test.ts` (T020: VM-002 migration SQL replayed on legacy rows), performance at 200 active projects (T022: dashboard max 226 ms, overview 172 ms, each feed page 16 ms or less).
+- **Web** (Vitest): new `feed-panel.test.tsx`, `vendor-workspace.test.tsx`; dashboard, overview, tiles and fixture tests replaced by name (SC-005).
+- **Browser** (Playwright, `e2e/vm004.e2e.ts`): three panels 420 px tall with equal widths and aligned tops at 1150, 1280 and 1440 px; 380 px at 768 and 360 px at 390, stacked; no scrollbar or gutter; wheel and End-key paging to the end with the other panels untouched; failed page and Retry; vendor workspace selection, address and back; no sideways scroll. Automated WCAG 2.2 A and AA checks pass on every page.
+- **Images** for the side-by-side review: `visual/vm004-{dashboard,vendor-workspace,project-overview}-{1150,768,390}.png`, captured from the built app with illustrative data (`e2e/vm004-capture.e2e.ts`, run with `CAPTURE_DIR`).
+- **Still open**: Product Owner sign-off of the images against the approved mock-ups (T026); the manual screen-reader pass of the panels (section 4); VM-005 T020.

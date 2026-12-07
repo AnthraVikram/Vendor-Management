@@ -55,7 +55,7 @@ describe('project directory', () => {
     expect(within(lakeRow).getByText('1 Nov 2026')).toBeInTheDocument();
     expect(within(lakeRow).getByText('20 Dec 2026')).toBeInTheDocument();
     expect(within(lakeRow).getByText('3 vendors')).toBeInTheDocument();
-    expect(within(lakeRow).getByText('12 of 20 items done')).toBeInTheDocument();
+    expect(within(lakeRow).getByText('12 of 20 tasks done')).toBeInTheDocument();
     expect(within(lakeRow).getByText(badgeText('Health: Delayed'))).toBeInTheDocument();
     expect(within(lakeRow).getByText('2 overdue')).toBeInTheDocument();
     // Superseded (Feature 005 FR-042, T042): dates read "9 Nov 2026" and recorded times "9 Nov 2026, 14:05".
@@ -64,8 +64,8 @@ describe('project directory', () => {
     const studioRow = within(table).getByRole('button', { name: 'Studio Fit-out' }).closest('tr')!;
     expect(within(studioRow).getAllByText('Not set')).toHaveLength(4);
     expect(within(studioRow).getByText('1 vendor')).toBeInTheDocument();
-    expect(within(studioRow).getByText('No activities yet')).toBeInTheDocument();
-    expect(within(studioRow).queryByText(/items done/)).toBeNull();
+    expect(within(studioRow).getByText('No tasks yet')).toBeInTheDocument();
+    expect(within(studioRow).queryByText(/tasks done/)).toBeNull();
     expect(within(studioRow).getByText(badgeText('Health: Ongoing'))).toBeInTheDocument();
   });
 

@@ -8,7 +8,8 @@ import { boardHref, ProjectBoard, type BoardData, type BoardView } from './proje
 import { inr } from './client-finance/money';
 import { ProgressCue } from '../ui/progress-cue';
 import { ApiError } from '../api/client';
-import { ArchivedBadge, AssignmentStatusBadge, HealthBadge, ProgressMeter, ProjectStatusBadge } from '../badges';
+import { ArchivedBadge, AssignmentStatusBadge, HealthBadge, ProjectStatusBadge, StatusPill } from '../badges';
+import { ResponsibleMilestones, type ResponsibleMilestone } from '../ui/responsible-milestones';
 import { formatDate, formatDateTime } from '../time';
 import { Skeleton } from '../ui/skeleton';
 import { notify } from '../notify';
@@ -25,6 +26,8 @@ interface LinkRow {
   vendor_contact_person?: string | null;
   vendor_categories?: { id: string; name: string }[];
   assignment_status?: string;
+  // VM-004-FR-007: the milestones this vendor is responsible for on the project.
+  responsible_milestones?: ResponsibleMilestone[];
   role_on_project: string | null;
   scope_of_work: string | null;
   note: string | null;
@@ -54,7 +57,8 @@ interface ScheduleRow {
   pricing_mode: string;
   conflicts: { id: string; task: string; project_name: string }[];
 }
-interface UpcomingItem { id: string; name: string; item_type: string; deadline: string; status: string }
+// VM-004-FR-018: an open milestone with its VM-002 figures, nearest target date first.
+interface UpcomingMilestone { id: string; name: string; target_date: string; status: string; progress: { done: number; total: number; percent: number }; overdue_days: number | null; responsible_kind: string; vendors: { id: string; name: string; archived: boolean }[] }
 interface ProjectDetailData {
   id: string;
   name: string;
@@ -68,8 +72,7 @@ interface ProjectDetailData {
   health?: string;
   progress?: { done: number; total: number };
   overdue_count?: number;
-  after_completion_count?: number;
-  upcoming?: UpcomingItem[];
+  upcoming?: UpcomingMilestone[];
   completed_on?: string | null;
   links: LinkRow[];
   past_links?: PastVendorRow[];
@@ -216,49 +219,73 @@ function NotSet() {
   return <span className="muted">Not set</span>;
 }
 
-// The project at a glance (Feature 004 FR-009a): dates, health, progress, overdue count and the next open items.
+// VM-004 Overview tab (FR-018; approved T024-H, SET-32). The header facts line and the SET-30 side column already show
+// completion date, progress, milestones completed and the overdue count, so the tab repeats none of them. It adds the
+// start date, the completion date once Completed (VM-001-FR-055), the description and the next milestones on a dated
+// path with a Today marker. A dated list, not a Gantt view; no task dates; no after-completion notice (SET-31).
+const MILESTONE_STATUS: Record<string, string> = { NOT_STARTED: 'Not Started', IN_PROGRESS: 'In Progress', COMPLETED: 'Completed' };
+
+function todayInIndia(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+function responsibleOf(milestone: UpcomingMilestone) {
+  if (milestone.responsible_kind === 'FIRM_TEAM') return 'Firm team';
+  if (milestone.vendors.length === 0) return 'No responsible party';
+  return milestone.vendors.map((vendor, index) => (
+    <span key={vendor.id}>{index > 0 ? ', ' : ''}<a href={`#/vendors/${vendor.id}`}>{vendor.name}</a></span>
+  ));
+}
+
 function ProjectOverview({ project }: { project: ProjectDetailData }) {
-  const overdue = project.overdue_count ?? 0;
-  const afterCompletion = project.after_completion_count ?? 0;
   const upcoming = project.upcoming ?? [];
+  const today = todayInIndia();
+  const todayAt = upcoming.findIndex((milestone) => milestone.target_date >= today);
+  const markerAt = todayAt === -1 ? upcoming.length : todayAt;
   return (
-    <section className="section" aria-labelledby="project-overview-heading">
-      <div className="section-heading">
-        <div><h2 id="project-overview-heading">Overview</h2></div>
-      </div>
-      <div className="card grid">
-        <dl className="facts">
-          <div className="fact"><dt>Status</dt><dd><ProjectStatusBadge status={project.status} /></dd></div>
-          <div className="fact"><dt>Client</dt><dd>{project.client_name || <NotSet />}</dd></div>
-          <div className="fact"><dt>Site</dt><dd>{project.site_location || <NotSet />}</dd></div>
+    <section className="section overview-tab" aria-labelledby="project-overview-heading">
+      <h2 id="project-overview-heading" className="visually-hidden">Overview</h2>
+      <div className="card overview-details">
+        <dl className="facts overview-facts">
           <div className="fact"><dt>Start date</dt><dd>{project.start_date ? formatDate(project.start_date) : <NotSet />}</dd></div>
-          <div className="fact"><dt>Project expected completion</dt><dd>{project.expected_completion_date ? formatDate(project.expected_completion_date) : <NotSet />}</dd></div>
-          {project.health ? <div className="fact"><dt>Health</dt><dd><HealthBadge health={project.health} /></dd></div> : null}
           {project.status === 'COMPLETED' ? (
-            <div className="fact"><dt>Completion</dt><dd>{project.completed_on ? `Completed on ${formatDate(project.completed_on)}` : 'Completed'}</dd></div>
+            <div className="fact"><dt>Completed on</dt><dd>{project.completed_on ? formatDate(project.completed_on) : 'Completed'}</dd></div>
           ) : null}
-          {project.progress ? <div className="fact"><dt>Progress</dt><dd><ProgressMeter progress={project.progress} /></dd></div> : null}
-          <div className="fact"><dt>Overdue</dt><dd>{overdue > 0 ? `${overdue} overdue ${overdue === 1 ? 'item' : 'items'}` : 'No overdue items'}</dd></div>
+          <div className="fact overview-description"><dt>Description</dt><dd>{project.description || <NotSet />}</dd></div>
         </dl>
-        {afterCompletion > 0 ? (
-          <p className="notice notice-warning">
-            {afterCompletion === 1 ? '1 item is' : `${afterCompletion} items are`} due after the expected completion date
-          </p>
-        ) : null}
-        {upcoming.length > 0 ? (
-          <>
-            <h3>Next items</h3>
-            <ul className="plain-list" aria-label="Upcoming items">
-              {upcoming.map((item) => (
-                <li key={item.id}>
-                  <a href={`#/projects/${project.id}?item=${item.id}`}>{item.name}</a>{' '}
-                  <span className="muted">Deadline</span> {formatDate(item.deadline)}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
       </div>
+      <section className="card milestone-path-card" aria-labelledby="next-milestones-heading">
+        <div className="section-line">
+          <h3 id="next-milestones-heading">Next milestones</h3>
+          <span className="muted">Up to 5 open milestones, nearest target date first</span>
+          <a href={`#/projects/${project.id}?tab=board`}>Open board</a>
+        </div>
+        {upcoming.length > 0 ? (
+          <ol className="milestone-path" aria-label="Upcoming milestones">
+            {upcoming.map((milestone, index) => (
+              <li key={milestone.id} className={`path-stop${milestone.overdue_days !== null ? ' is-overdue' : milestone.status === 'IN_PROGRESS' ? ' is-underway' : ''}${index === markerAt ? ' after-today' : ''}`}>
+                {index === markerAt ? <p className="today-marker">Today · {formatDate(today)}</p> : null}
+                <div className="path-top">
+                  <a href={`#/projects/${project.id}?tab=board&milestone=${milestone.id}`}>{milestone.name}</a>
+                  <StatusPill status={milestone.status} label={MILESTONE_STATUS[milestone.status] ?? milestone.status} context="Milestone status" />
+                  {milestone.overdue_days !== null ? <StatusPill status="OVERDUE" label={`Overdue ${milestone.overdue_days} ${milestone.overdue_days === 1 ? 'day' : 'days'}`} /> : null}
+                  <span className="path-date">Target date <strong>{formatDate(milestone.target_date)}</strong></span>
+                </div>
+                <div className="path-meta">
+                  <span>{responsibleOf(milestone)}</span>
+                  <span className="path-tasks">
+                    {milestone.progress.done} of {milestone.progress.total} tasks done
+                    <span className="progress-bar" aria-hidden="true"><span style={{ width: `${milestone.progress.percent}%` }} /></span>
+                  </span>
+                </div>
+              </li>
+            ))}
+            {markerAt === upcoming.length ? <li className="path-stop path-today-end"><p className="today-marker">Today · {formatDate(today)}</p></li> : null}
+          </ol>
+        ) : (
+          <p className="empty">No open milestones with a target date. <a href={`#/projects/${project.id}?tab=board`}>Open the board</a> to add one.</p>
+        )}
+      </section>
     </section>
   );
 }
@@ -624,6 +651,7 @@ export function ProjectDetail({ id, itemId, tab, view, milestoneId, taskId, onTi
                 {link.role_on_project || link.scope_of_work || link.note ? (
                   <p className="meta">{[link.role_on_project, link.scope_of_work, link.note].filter(Boolean).join(' · ')}</p>
                 ) : null}
+                <ResponsibleMilestones projectId={project.id} milestones={link.responsible_milestones} />
                 <button type="button" className="danger small" onClick={() => setRemovingLink(link)}>Remove from project</button>
               </article>
             ))}

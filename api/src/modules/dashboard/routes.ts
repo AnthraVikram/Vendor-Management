@@ -168,6 +168,12 @@ dashboardRouter.get(
         projects_in_progress: figures.filter(({ project, figures: f }) => isInProgress(project, f.progress)).length,
         projects_archived: projectsArchived,
       },
+      // VM-004-FR-035: the health chart redraws FR-017 health over non-archived projects, the same figure each project shows.
+      health: {
+        ONGOING: figures.filter(({ figures: f }) => f.health === 'ONGOING').length,
+        DELAYED: figures.filter(({ figures: f }) => f.health === 'DELAYED').length,
+        COMPLETED: figures.filter(({ figures: f }) => f.health === 'COMPLETED').length,
+      },
       progress,
     });
   }),
