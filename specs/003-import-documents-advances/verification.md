@@ -1,6 +1,6 @@
 # Verification: VM-003 Import, Documents & Advances
 
-**Branch**: `vm-003-import-documents-advances`, from `origin/main` `0985ef4` (approved 2026-12-07; VM-004 is not merged and not a base).
+**Branch**: `vm-003-import-documents-advances`, from `origin/main` `0985ef4` (approved 2026-12-07). After VM-004 merged (PR #15, `8f19d50`), `origin/main` was merged into this branch without rewriting history (`cea8d7d`, no conflicts, SET-23).
 **Spec**: [spec.md](spec.md) v1.0. **Plan**: [plan.md](plan.md). **Tasks**: [tasks.md](tasks.md).
 
 All API tests run against the guarded embedded test database only. Paths below are under `api/tests/` unless shown otherwise. "New" marks a test added by VM-003; every other test existed before and is unchanged.
@@ -148,6 +148,17 @@ Observation recorded with that review (no change made): at 1150 px the documents
 | `graphify update .` | | Done |
 | Spec Kit converge | | One task appended: T039 (D-01); done 2026-12-07 after owner approval |
 
+### After merging `origin/main` with VM-004 (2026-12-08, merge `cea8d7d`)
+
+| Check | Result |
+|---|---|
+| API tests (guarded embedded test database) | 784 passed, 105 files (VM-004 763 + VM-003 21) |
+| Web tests | 470 passed, 1 skipped |
+| Script tests | 44 passed |
+| Typecheck (`api`, `web`) and lint | Clean |
+| Playwright (fresh build, nothing left on port 4173) | 190 passed, 55 skipped (opt-in capture and review sessions), 0 failed; includes all 54 accessibility checks and the 4 VM-004 touch checks |
+| `graphify update .` | Done |
+
 After each API run the embedded test database shuts down and prints a "connection reset" message; it is not a test failure and appears on `0985ef4` as well.
 
-Playwright browser tests were not run on this branch: VM-003 changes no screen or web code. The three captures in section 6 were taken from a temporary copy of the VM-004 commit `b8324db`, which was removed afterwards; the VM-004 branch is unchanged.
+Before the merge, Playwright was not run on this branch: VM-003 changes no screen or web code. After the merge it was run in full (table above), because the branch now carries VM-004's web code. The three captures in section 6 were taken from a temporary copy of the VM-004 commit `b8324db`, which was removed afterwards; the VM-004 branch is unchanged.
