@@ -8,7 +8,6 @@ import {
   createUser,
   createVendor,
   dayOffset,
-  insertProgressUpdate,
   resetDatabase,
   signIn,
 } from '../helpers';
@@ -125,130 +124,147 @@ describe('assignments seen from both sides (US1)', () => {
   });
 });
 
-describe('assignment status (US3, FR-010 to FR-012)', () => {
+describe('assignment status on milestones (VM-004 US3-6, FR-006, FR-007, FR-011)', () => {
   beforeEach(async () => {
     await resetDatabase();
   });
 
-  type Status = 'NOT_STARTED' | 'IN_PROGRESS' | 'DONE';
+  // VM-004 (SC-005): replaces the Feature 004 item-based cases ("gives the status in the spec table", "turns Delayed when
+  // a deadline passes", "cannot be set", "never shows a removed assignment") with the milestone rules that supersede them.
+  type Client = Awaited<ReturnType<typeof signIn>>['client'];
+  type TaskState = 'NOT_STARTED' | 'IN_PROGRESS' | 'DONE';
 
-  // Status of the assignment as the project page and the vendor profile each report it.
-  async function statusesOf(client: Awaited<ReturnType<typeof signIn>>['client'], vendorId: string, projectId: string) {
+  async function statusesOf(client: Client, vendorId: string, projectId: string) {
     const project = await client.get(`/api/projects/${projectId}`);
     const vendor = await client.get(`/api/vendors/${vendorId}`);
     const onProject = project.body.links.find((link: { vendor_id: string }) => link.vendor_id === vendorId);
     const onVendor = vendor.body.links.find((link: { project_id: string }) => link.project_id === projectId);
-    return { project: onProject?.assignment_status, vendor: onVendor?.assignment_status };
+    return { project: onProject?.assignment_status, vendor: onVendor?.assignment_status, projectMilestones: onProject?.responsible_milestones, vendorMilestones: onVendor?.responsible_milestones };
   }
 
-  it('gives the status in the spec table for every situation, the same on both pages (US3-1, US3-2, FR-011)', async () => {
+  let milestoneNumber = 0;
+  // A milestone on the project with the given responsibility, target date (days from today) and task statuses.
+  async function milestone(client: Client, projectId: string, opts: { vendors?: string[]; kind?: 'VENDORS' | 'FIRM_TEAM' | 'NONE'; due?: number | null; tasks?: TaskState[]; archived?: boolean }) {
+    milestoneNumber += 1;
+    const created = await client.post(`/api/projects/${projectId}/milestones`).send({ name: `Milestone ${milestoneNumber}`, target_date: opts.due === undefined || opts.due === null ? null : dayOffset(opts.due) });
+    expect(created.status).toBe(201);
+    const kind = opts.kind ?? (opts.vendors?.length ? 'VENDORS' : 'NONE');
+    if (kind !== 'NONE') expect((await client.put(`/api/milestones/${created.body.id}/responsibility`).send({ kind, vendor_ids: opts.vendors ?? [] })).status).toBe(200);
+    for (const [index, state] of (opts.tasks ?? []).entries()) {
+      const task = await client.post(`/api/projects/${projectId}/tasks`).send({ name: `Task ${milestoneNumber}.${index}`, milestone_id: created.body.id });
+      expect(task.status).toBe(201);
+      if (state !== 'NOT_STARTED') expect((await client.post(`/api/tasks/${task.body.id}/status`).send({ status: state })).status).toBe(200);
+    }
+    if (opts.archived) expect((await client.post(`/api/milestones/${created.body.id}/archive`)).status).toBe(200);
+    return created.body as { id: string; name: string };
+  }
+
+  it('gives one status per link from the vendor\'s milestones, the same on both pages (FR-011, US3-6)', async () => {
     const { admin, session, carpentry } = await setup();
     const main = await createProject(admin.id, 'Lake House', 'ACTIVE');
     const elsewhere = await createProject(admin.id, 'Studio Fit-out', 'ACTIVE');
-    const held = await createProject(admin.id, 'Hill Villa', 'ACTIVE');
-    const closed = await createProject(admin.id, 'Old Office', 'ACTIVE');
-
     let phone = 9000000300;
-    let itemNumber = 0;
-    async function assignedVendor(name: string, projectId: string) {
+    async function linked(name: string, projectId = main.id) {
       phone += 1;
       const vendor = await createVendor(admin.id, { name, phone: String(phone), categoryId: carpentry.id });
       expect((await session.client.post(`/api/projects/${projectId}/links`).send({ vendor_id: vendor.id })).status).toBe(201);
       return vendor;
     }
-    async function item(vendorId: string, projectId: string, deadlineInDays: number, status?: Status, archived = false) {
-      itemNumber += 1;
-      const row = await createTimelineItem(admin.id, {
-        projectId,
-        name: `Item ${itemNumber}`,
-        deadline: dayOffset(deadlineInDays),
-        responsibleVendorId: vendorId,
-        archived,
-      });
-      if (status) await insertProgressUpdate({ itemId: row.id, status, actorId: admin.id });
-      return row;
-    }
+    const c = session.client;
 
-    const justAssigned = await assignedVendor('Just Assigned', main.id);
-    const itemsElsewhere = await assignedVendor('Items Elsewhere', main.id);
-    await session.client.post(`/api/projects/${elsewhere.id}/links`).send({ vendor_id: itemsElsewhere.id });
-    await item(itemsElsewhere.id, elsewhere.id, 5);
-    const onlyArchived = await assignedVendor('Only Archived', main.id);
-    await item(onlyArchived.id, main.id, -3, undefined, true);
-    const notStarted = await assignedVendor('Not Started', main.id);
-    await item(notStarted.id, main.id, 10);
-    await item(notStarted.id, main.id, 12, 'NOT_STARTED');
-    const inProgress = await assignedVendor('In Progress', main.id);
-    await item(inProgress.id, main.id, 10, 'IN_PROGRESS');
-    await item(inProgress.id, main.id, 12);
-    const doneAndNot = await assignedVendor('Done And Not', main.id);
-    await item(doneAndNot.id, main.id, 10, 'DONE');
-    await item(doneAndNot.id, main.id, 12);
-    const overdue = await assignedVendor('Overdue', main.id);
-    await item(overdue.id, main.id, -1);
-    await item(overdue.id, main.id, 10, 'DONE');
-    const mixed = await assignedVendor('Mixed', main.id);
-    await item(mixed.id, main.id, 5, 'DONE');
-    await item(mixed.id, main.id, 6, 'IN_PROGRESS');
-    await item(mixed.id, main.id, -2, 'IN_PROGRESS');
-    const allDone = await assignedVendor('All Done', main.id);
-    await item(allDone.id, main.id, -5, 'DONE');
-    await item(allDone.id, main.id, 3, 'DONE');
-    const onArchivedProject = await assignedVendor('On Archived Project', closed.id);
-    await item(onArchivedProject.id, closed.id, -1);
-    const onHeldProject = await assignedVendor('On Held Project', held.id);
-    await item(onHeldProject.id, held.id, 4, 'IN_PROGRESS');
-    const archivedVendor = await assignedVendor('Archived Vendor', main.id);
-    await item(archivedVendor.id, main.id, 9);
-
-    // Items with Firm team or no responsible party count toward no vendor (US3-6).
-    await createTimelineItem(admin.id, { projectId: main.id, name: 'Firm overdue', deadline: dayOffset(-4), responsibleKind: 'FIRM_TEAM' });
-    await createTimelineItem(admin.id, { projectId: main.id, name: 'Nobody overdue', deadline: dayOffset(-4) });
-
-    await session.client.post(`/api/projects/${closed.id}/archive`);
-    await prisma.project.update({ where: { id: held.id }, data: { status: 'ON_HOLD' } });
-    await session.client.post(`/api/vendors/${archivedVendor.id}/archive`);
+    const none = await linked('No Milestones');
+    const elsewhereOnly = await linked('Milestones Elsewhere');
+    await c.post(`/api/projects/${elsewhere.id}/links`).send({ vendor_id: elsewhereOnly.id });
+    await milestone(c, elsewhere.id, { vendors: [elsewhereOnly.id], due: 5, tasks: ['IN_PROGRESS'] });
+    const onlyArchived = await linked('Only Archived');
+    await milestone(c, main.id, { vendors: [onlyArchived.id], due: -3, tasks: ['NOT_STARTED'], archived: true });
+    const emptyMilestone = await linked('Empty Milestone');
+    await milestone(c, main.id, { vendors: [emptyMilestone.id], due: 10 });
+    const notStarted = await linked('Not Started');
+    await milestone(c, main.id, { vendors: [notStarted.id], due: 10, tasks: ['NOT_STARTED', 'NOT_STARTED'] });
+    const inProgress = await linked('In Progress');
+    await milestone(c, main.id, { vendors: [inProgress.id], due: 10, tasks: ['IN_PROGRESS', 'NOT_STARTED'] });
+    const mixedDone = await linked('Completed And Not Started');
+    await milestone(c, main.id, { vendors: [mixedDone.id], due: 10, tasks: ['DONE'] });
+    await milestone(c, main.id, { vendors: [mixedDone.id], due: 12, tasks: ['NOT_STARTED'] });
+    const overdue = await linked('Overdue');
+    await milestone(c, main.id, { vendors: [overdue.id], due: -1, tasks: ['NOT_STARTED'] });
+    await milestone(c, main.id, { vendors: [overdue.id], due: 10, tasks: ['DONE'] });
+    const allDone = await linked('All Completed');
+    await milestone(c, main.id, { vendors: [allDone.id], due: -5, tasks: ['DONE'] });
+    await milestone(c, main.id, { vendors: [allDone.id], due: 3, tasks: ['DONE', 'DONE'] });
+    const undated = await linked('Undated');
+    await milestone(c, main.id, { vendors: [undated.id], due: null, tasks: ['NOT_STARTED'] });
+    const shared = await linked('Shared A');
+    const sharedOther = await linked('Shared B');
+    await milestone(c, main.id, { vendors: [shared.id, sharedOther.id], due: -2, tasks: ['IN_PROGRESS'] });
+    const archivedVendor = await linked('Archived Vendor');
+    await milestone(c, main.id, { vendors: [archivedVendor.id], due: 9, tasks: ['IN_PROGRESS'] });
+    // Firm team and unassigned milestones count toward no vendor, even when overdue (FR-011).
+    await milestone(c, main.id, { kind: 'FIRM_TEAM', due: -4, tasks: ['NOT_STARTED'] });
+    await milestone(c, main.id, { due: -4, tasks: ['NOT_STARTED'] });
+    await c.post(`/api/vendors/${archivedVendor.id}/archive`);
 
     const expected: [{ id: string }, string, string][] = [
-      [justAssigned, main.id, 'NO_ACTIVITIES'],
-      [itemsElsewhere, main.id, 'NO_ACTIVITIES'],
-      [onlyArchived, main.id, 'NO_ACTIVITIES'],
+      [none, main.id, 'NO_MILESTONES'],
+      [elsewhereOnly, main.id, 'NO_MILESTONES'],
+      [elsewhereOnly, elsewhere.id, 'IN_PROGRESS'],
+      [onlyArchived, main.id, 'NO_MILESTONES'],
+      [emptyMilestone, main.id, 'NOT_STARTED'],
       [notStarted, main.id, 'NOT_STARTED'],
       [inProgress, main.id, 'IN_PROGRESS'],
-      [doneAndNot, main.id, 'IN_PROGRESS'],
+      [mixedDone, main.id, 'IN_PROGRESS'],
       [overdue, main.id, 'DELAYED'],
-      [mixed, main.id, 'DELAYED'],
       [allDone, main.id, 'COMPLETED'],
-      [onArchivedProject, closed.id, 'DELAYED'],
-      [onHeldProject, held.id, 'IN_PROGRESS'],
-      [archivedVendor, main.id, 'NOT_STARTED'],
+      [undated, main.id, 'NOT_STARTED'],
+      [shared, main.id, 'DELAYED'],
+      [sharedOther, main.id, 'DELAYED'],
+      [archivedVendor, main.id, 'IN_PROGRESS'],
     ];
     for (const [vendor, projectId, status] of expected) {
-      expect(await statusesOf(session.client, vendor.id, projectId), status).toEqual({ project: status, vendor: status });
+      const seen = await statusesOf(c, vendor.id, projectId);
+      expect({ project: seen.project, vendor: seen.vendor }, status).toEqual({ project: status, vendor: status });
+      expect(seen.projectMilestones, status).toEqual(seen.vendorMilestones);
     }
-    expect((await statusesOf(session.client, itemsElsewhere.id, elsewhere.id)).vendor).toBe('NOT_STARTED');
   });
 
-  it('turns Delayed when a deadline passes and back when the item is done (US3-3, US3-4)', async () => {
+  it('lists the vendor\'s responsible milestones with VM-002 status, progress and overdue days (FR-006, FR-007, SC-004)', async () => {
+    const { admin, session, carpentry } = await setup();
+    const project = await createProject(admin.id, 'Lake House', 'ACTIVE');
+    const vendor = await createVendor(admin.id, { name: 'Sri Electricals', phone: '9000000360', categoryId: carpentry.id });
+    await session.client.post(`/api/projects/${project.id}/links`).send({ vendor_id: vendor.id });
+    const late = await milestone(session.client, project.id, { vendors: [vendor.id], due: -12, tasks: ['DONE', 'DONE', 'DONE', 'NOT_STARTED', 'IN_PROGRESS'] });
+    const later = await milestone(session.client, project.id, { vendors: [vendor.id], due: 20, tasks: ['NOT_STARTED'] });
+    const { projectMilestones } = await statusesOf(session.client, vendor.id, project.id);
+    expect(projectMilestones).toEqual([
+      { id: late.id, name: late.name, target_date: dayOffset(-12), status: 'IN_PROGRESS', progress: { done: 3, total: 5, percent: 60 }, overdue_days: 12 },
+      { id: later.id, name: later.name, target_date: dayOffset(20), status: 'NOT_STARTED', progress: { done: 0, total: 1, percent: 0 }, overdue_days: null },
+    ]);
+    // The same figures the board shows for those milestones (SC-004).
+    const board = (await session.client.get(`/api/projects/${project.id}/board`)).body as { milestones: { id: string; status: string; progress: unknown; overdue_days: number | null }[] };
+    for (const shown of projectMilestones as { id: string; status: string; progress: unknown; overdue_days: number | null }[]) {
+      const onBoard = board.milestones.find((row) => row.id === shown.id)!;
+      expect({ status: shown.status, progress: shown.progress, overdue_days: shown.overdue_days }).toEqual({ status: onBoard.status, progress: onBoard.progress, overdue_days: onBoard.overdue_days });
+    }
+  });
+
+  it('turns Delayed when a milestone passes its target date and Completed when its tasks are done (US3-6)', async () => {
     const { admin, session, carpentry } = await setup();
     const project = await createProject(admin.id, 'Lake House');
     const vendor = await createVendor(admin.id, { name: 'Sharma Interiors', phone: '9000000350', categoryId: carpentry.id });
     await session.client.post(`/api/projects/${project.id}/links`).send({ vendor_id: vendor.id });
-    const late = await createTimelineItem(admin.id, { projectId: project.id, name: 'Wardrobes', deadline: dayOffset(5), responsibleVendorId: vendor.id });
-    await insertProgressUpdate({ itemId: late.id, status: 'IN_PROGRESS', actorId: admin.id });
+    const ms = await milestone(session.client, project.id, { vendors: [vendor.id], due: 5, tasks: ['IN_PROGRESS'] });
     expect((await statusesOf(session.client, vendor.id, project.id)).project).toBe('IN_PROGRESS');
 
-    await prisma.timelineItem.update({ where: { id: late.id }, data: { deadline: new Date(`${dayOffset(-1)}T00:00:00Z`) } });
-    expect(await statusesOf(session.client, vendor.id, project.id)).toEqual({ project: 'DELAYED', vendor: 'DELAYED' });
+    expect((await session.client.patch(`/api/milestones/${ms.id}`).send({ target_date: dayOffset(-1) })).status).toBe(200);
+    expect(await statusesOf(session.client, vendor.id, project.id)).toMatchObject({ project: 'DELAYED', vendor: 'DELAYED' });
 
-    await insertProgressUpdate({ itemId: late.id, status: 'DONE', actorId: admin.id });
+    const task = await prisma.task.findFirstOrThrow({ where: { milestoneId: ms.id } });
+    expect((await session.client.post(`/api/tasks/${task.id}/status`).send({ status: 'DONE' })).status).toBe(200);
     expect((await statusesOf(session.client, vendor.id, project.id)).project).toBe('COMPLETED');
-
-    await createTimelineItem(admin.id, { projectId: project.id, name: 'Shelves', deadline: dayOffset(8), responsibleVendorId: vendor.id });
-    expect((await statusesOf(session.client, vendor.id, project.id)).project).toBe('IN_PROGRESS');
   });
 
-  it('cannot be set by anyone (US3-5, FR-012)', async () => {
+  it('cannot be set by anyone and is never stored (FR-011)', async () => {
     const { admin, session, carpentry } = await setup();
     const project = await createProject(admin.id, 'Lake House');
     const vendor = await createVendor(admin.id, { name: 'Sharma Interiors', phone: '9000000351', categoryId: carpentry.id });
@@ -257,25 +273,25 @@ describe('assignment status (US3, FR-010 to FR-012)', () => {
     expect(refused.status).toBe(400);
     const after = await prisma.vendorProjectLink.findUniqueOrThrow({ where: { id: link.body.id } });
     expect(after.roleOnProject).toBe('Lead');
-    expect((await statusesOf(session.client, vendor.id, project.id)).project).toBe('NO_ACTIVITIES');
+    expect((await statusesOf(session.client, vendor.id, project.id)).project).toBe('NO_MILESTONES');
   });
 
-  it('never shows a removed assignment as current, even when items still name the vendor', async () => {
+  it('never shows a removed link as current, and removal clears the vendor\'s milestones (FR-003, FR-004)', async () => {
     const { admin, session, carpentry } = await setup();
     const project = await createProject(admin.id, 'Lake House');
     const vendor = await createVendor(admin.id, { name: 'Gone Tiles', phone: '9000000352', categoryId: carpentry.id });
-    await session.client.post(`/api/projects/${project.id}/links`).send({ vendor_id: vendor.id });
-    await createTimelineItem(admin.id, { projectId: project.id, name: 'Tiling', deadline: dayOffset(-2), responsibleVendorId: vendor.id });
-    await prisma.vendorProjectLink.updateMany({
-      where: { vendorId: vendor.id, projectId: project.id },
-      data: { removedAt: new Date(), removedById: admin.id },
-    });
+    const link = await session.client.post(`/api/projects/${project.id}/links`).send({ vendor_id: vendor.id });
+    await milestone(session.client, project.id, { vendors: [vendor.id], due: -2, tasks: ['NOT_STARTED'] });
+    expect((await session.client.delete(`/api/links/${link.body.id}`)).status).toBe(200);
 
     const view = await session.client.get(`/api/projects/${project.id}`);
     expect(view.body.links).toEqual([]);
     const profile = await session.client.get(`/api/vendors/${vendor.id}`);
     expect(profile.body.links).toEqual([]);
     expect(profile.body.project_count).toBe(0);
+    // Linking again restores no milestone responsibility (FR-004).
+    await session.client.post(`/api/projects/${project.id}/links`).send({ vendor_id: vendor.id });
+    expect(await statusesOf(session.client, vendor.id, project.id)).toMatchObject({ project: 'NO_MILESTONES', projectMilestones: [] });
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attentionReasons, isAfterCompletion, projectHealth, projectProgress } from '../../src/lib/project-health';
+import { attentionReasons, isAfterCompletion, projectHealth } from '../../src/lib/project-health';
 
 const today = '2026-11-08';
 
@@ -20,24 +20,10 @@ describe('project health (FR-017)', () => {
   });
 });
 
-describe('project progress (FR-016)', () => {
-  it('counts Done items out of non-archived items, milestones and activities alike', () => {
-    expect(
-      projectProgress([
-        { status: 'DONE', archived: false },
-        { status: 'IN_PROGRESS', archived: false },
-        { status: 'NOT_STARTED', archived: false },
-        { status: 'DONE', archived: true },
-      ]),
-    ).toEqual({ done: 1, total: 3 });
-  });
+// VM-004 (SC-005): the item-based "project progress (FR-016)" cases are replaced by VM-002's projectProgress, tested in
+// milestone-status.test.ts and, for project figures, in projects.test.ts.
 
-  it('is zero of zero when there are no items', () => {
-    expect(projectProgress([])).toEqual({ done: 0, total: 0 });
-    expect(projectProgress([{ status: 'DONE', archived: true }])).toEqual({ done: 0, total: 0 });
-  });
-});
-
+// Kept for VM-002's read-only earlier timeline records only (SET-31).
 describe('after project completion date (FR-015b)', () => {
   const open = { status: 'NOT_STARTED' as const, archived: false };
 
@@ -60,12 +46,12 @@ describe('attention reasons (FR-023a)', () => {
   it('lists both reasons for a Delayed project with overdue items', () => {
     expect(attentionReasons({ health: 'DELAYED', overdueCount: 2, archived: false })).toEqual([
       { type: 'PAST_EXPECTED_COMPLETION' },
-      { type: 'OVERDUE_ITEMS', count: 2 },
+      { type: 'OVERDUE_MILESTONES', count: 2 },
     ]);
   });
 
   it('lists overdue items for an Ongoing project', () => {
-    expect(attentionReasons({ health: 'ONGOING', overdueCount: 1, archived: false })).toEqual([{ type: 'OVERDUE_ITEMS', count: 1 }]);
+    expect(attentionReasons({ health: 'ONGOING', overdueCount: 1, archived: false })).toEqual([{ type: 'OVERDUE_MILESTONES', count: 1 }]);
   });
 
   it('lists nothing for an Ongoing project with no overdue items', () => {

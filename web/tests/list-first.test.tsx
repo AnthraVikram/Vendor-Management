@@ -221,7 +221,7 @@ describe('Edit project form (FR-003, FR-007)', () => {
   const detail = {
     id: 'p1', name: 'Lake House', status: 'ACTIVE', archived: false, client_name: 'Mehta Family', site_location: 'Pune', description: 'Lakeside home',
     start_date: '2026-11-01', expected_completion_date: '2026-12-20', health: 'ONGOING', progress: { done: 1, total: 2 }, overdue_count: 0,
-    after_completion_count: 0, completed_on: null, upcoming: [], links: [], past_links: [], schedules: [],
+    completed_on: null, upcoming: [], links: [], past_links: [], schedules: [],
   };
 
   it('groups the fields into Basics, Client and Dates, and protects typed changes', async () => {

@@ -1,7 +1,8 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
-import { app, createCategory, createTimelineItem, createUser, createVendor, dayOffset, insertProgressUpdate, resetDatabase, signIn } from '../helpers';
+import { app, createCategory, createUser, createVendor, dayOffset, resetDatabase, signIn } from '../helpers';
+import { milestoneWith, standaloneTask } from '../milestone-fixtures';
 
 describe('projects', () => {
   beforeEach(async () => {
@@ -102,17 +103,20 @@ describe('project dates, figures and filters (Feature 004 US5)', () => {
     }
   });
 
-  it('returns each project\'s figures in the list (US5-1, FR-008)', async () => {
+  // VM-004 (SC-005): the next three tests replace the Feature 004 item-based ones of the same scenarios ("returns each
+  // project's figures in the list", "searches ... and filters to projects needing attention", "returns the overview
+  // figures and up to 5 upcoming items") with VM-002 milestones and tasks (FR-016, FR-018, FR-031; SET-31).
+  it('returns each project\'s figures in the list from VM-002 milestones and tasks (FR-016, FR-031)', async () => {
     const { user, session } = await admin();
     const category = await createCategory(user.id, 'Carpentry');
     const vendor = await createVendor(user.id, { name: 'Sharma Interiors', phone: '9000000500', categoryId: category.id });
     const project = (await session.client.post('/api/projects').send({ name: 'Lake House', status: 'ACTIVE', start_date: dayOffset(-30), expected_completion_date: dayOffset(20) })).body;
     await session.client.post(`/api/projects/${project.id}/links`).send({ vendor_id: vendor.id });
-    const done = await createTimelineItem(user.id, { projectId: project.id, name: 'Survey', deadline: dayOffset(-10) });
-    await insertProgressUpdate({ itemId: done.id, status: 'DONE', actorId: user.id });
-    await createTimelineItem(user.id, { projectId: project.id, name: 'Late', deadline: dayOffset(-2) });
-    await createTimelineItem(user.id, { projectId: project.id, name: 'Soon', deadline: dayOffset(3) });
-    await createTimelineItem(user.id, { projectId: project.id, name: 'Shelved', deadline: dayOffset(-5), archived: true });
+    await milestoneWith(session.client, project.id, { name: 'Survey', target: dayOffset(-10), tasks: ['DONE'] });
+    await milestoneWith(session.client, project.id, { name: 'Late', target: dayOffset(-2), tasks: ['NOT_STARTED'] });
+    await milestoneWith(session.client, project.id, { name: 'Soon', target: dayOffset(3), tasks: ['IN_PROGRESS'] });
+    await milestoneWith(session.client, project.id, { name: 'Shelved', target: dayOffset(-5), tasks: ['NOT_STARTED'], archived: true });
+    await standaloneTask(session.client, project.id);
     await session.client.post('/api/projects').send({ name: 'Empty Project' });
 
     const list = (await session.client.get('/api/projects')).body;
@@ -121,25 +125,30 @@ describe('project dates, figures and filters (Feature 004 US5)', () => {
       start_date: dayOffset(-30),
       expected_completion_date: dayOffset(20),
       vendor_count: 1,
-      progress: { done: 1, total: 3 },
+      // Standalone tasks count; the archived milestone's task does not (VM-002-FR-030).
+      progress: { done: 1, total: 4, percent: 25 },
       overdue_count: 1,
       next_deadline: dayOffset(-2),
       health: 'ONGOING',
     });
     const empty = list.find((row: { name: string }) => row.name === 'Empty Project');
-    expect(empty).toMatchObject({ vendor_count: 0, progress: { done: 0, total: 0 }, overdue_count: 0, next_deadline: null, health: 'ONGOING' });
+    expect(empty).toMatchObject({ vendor_count: 0, progress: { done: 0, total: 0, percent: 0 }, overdue_count: 0, next_deadline: null, health: 'ONGOING' });
+    // The same figures the board shows (SC-004).
+    const board = (await session.client.get(`/api/projects/${project.id}/board`)).body;
+    expect({ progress: lake.progress, overdue_count: lake.overdue_count }).toEqual({ progress: board.progress, overdue_count: board.summary.overdue_milestones });
   });
 
-  it('searches name, client and site ignoring case, and filters to projects needing attention (US5-2 to US5-5, FR-009)', async () => {
-    const { user, session } = await admin();
+  it('searches name, client and site ignoring case, and filters on overdue and soon-due milestones (FR-031)', async () => {
+    const { session } = await admin();
     const lake = (await session.client.post('/api/projects').send({ name: 'Lake House', client_name: 'Mehta Family', site_location: 'Pune', status: 'ACTIVE' })).body;
     const studio = (await session.client.post('/api/projects').send({ name: 'Studio Fit-out', client_name: 'Rao Design', site_location: 'Mumbai', status: 'PLANNED' })).body;
     const villa = (await session.client.post('/api/projects').send({ name: 'Hill Villa', client_name: 'Iyer', site_location: 'Lonavala', status: 'ACTIVE' })).body;
     const old = (await session.client.post('/api/projects').send({ name: 'Old Office', client_name: 'Mehta Group', status: 'ACTIVE' })).body;
-    await createTimelineItem(user.id, { projectId: lake.id, name: 'Late', deadline: dayOffset(-1) });
-    await createTimelineItem(user.id, { projectId: studio.id, name: 'Soon', deadline: dayOffset(7) });
-    await createTimelineItem(user.id, { projectId: villa.id, name: 'Later', deadline: dayOffset(8) });
-    await createTimelineItem(user.id, { projectId: old.id, name: 'Late too', deadline: dayOffset(-3) });
+    await milestoneWith(session.client, lake.id, { name: 'Late', target: dayOffset(-1) });
+    await milestoneWith(session.client, studio.id, { name: 'Soon', target: dayOffset(7) });
+    await milestoneWith(session.client, villa.id, { name: 'Later', target: dayOffset(8) });
+    await milestoneWith(session.client, villa.id, { name: 'Done early', target: dayOffset(-3), tasks: ['DONE'] });
+    await milestoneWith(session.client, old.id, { name: 'Late too', target: dayOffset(-3) });
     await session.client.post(`/api/projects/${old.id}/archive`);
 
     const ids = async (query: Record<string, string>) => (await session.client.get('/api/projects').query(query)).body.map((row: { name: string }) => row.name).sort();
@@ -156,35 +165,35 @@ describe('project dates, figures and filters (Feature 004 US5)', () => {
     expect((await session.client.get('/api/projects').query({ has_overdue: 'yes' })).status).toBe(400);
   });
 
-  it('returns the overview figures and up to 5 upcoming items on the project (US5-6, US5-7, FR-009a)', async () => {
-    const { user, session } = await admin();
+  it('returns the overview figures and up to 5 open milestones by nearest target date, with no after-completion count (FR-018, SET-31)', async () => {
+    const { session } = await admin();
     const project = (await session.client.post('/api/projects').send({ name: 'Lake House', status: 'ACTIVE', expected_completion_date: dayOffset(10) })).body;
     for (const [index, days] of [12, -2, 1, 4, 30, 15, 2].entries()) {
-      await createTimelineItem(user.id, { projectId: project.id, name: `Item ${index}`, deadline: dayOffset(days) });
+      await milestoneWith(session.client, project.id, { name: `Milestone ${index}`, target: dayOffset(days), tasks: ['NOT_STARTED'] });
     }
-    const done = await createTimelineItem(user.id, { projectId: project.id, name: 'Done late', deadline: dayOffset(20) });
-    await insertProgressUpdate({ itemId: done.id, status: 'DONE', actorId: user.id });
+    await milestoneWith(session.client, project.id, { name: 'Completed one', target: dayOffset(-20), tasks: ['DONE'] });
+    await milestoneWith(session.client, project.id, { name: 'Undated', target: null, tasks: ['NOT_STARTED'] });
 
     const view = (await session.client.get(`/api/projects/${project.id}`)).body;
     expect(view).toMatchObject({
       expected_completion_date: dayOffset(10),
       health: 'ONGOING',
-      progress: { done: 1, total: 8 },
+      progress: { done: 1, total: 9, percent: 11 },
       overdue_count: 1,
-      after_completion_count: 3,
       completed_on: null,
     });
-    expect(view.upcoming.map((item: { deadline: string }) => item.deadline)).toEqual([dayOffset(-2), dayOffset(1), dayOffset(2), dayOffset(4), dayOffset(12)]);
-    expect(view.upcoming[0]).toMatchObject({ name: 'Item 1', item_type: 'ACTIVITY', status: 'NOT_STARTED' });
-    expect(view.upcoming[0].flags).toEqual([{ type: 'OVERDUE', days_overdue: 2 }]);
+    // SET-31: the "items due after the expected completion date" count is gone, although three milestones are after it.
+    expect(view).not.toHaveProperty('after_completion_count');
+    expect(view.upcoming.map((milestone: { target_date: string }) => milestone.target_date)).toEqual([dayOffset(-2), dayOffset(1), dayOffset(2), dayOffset(4), dayOffset(12)]);
+    expect(view.upcoming[0]).toMatchObject({ name: 'Milestone 1', status: 'NOT_STARTED', overdue_days: 2, progress: { done: 0, total: 1, percent: 0 }, responsible_kind: 'NONE', vendors: [] });
 
     const empty = (await session.client.post('/api/projects').send({ name: 'Empty' })).body;
     const emptyView = (await session.client.get(`/api/projects/${empty.id}`)).body;
-    expect(emptyView).toMatchObject({ progress: { done: 0, total: 0 }, overdue_count: 0, after_completion_count: 0, upcoming: [] });
+    expect(emptyView).toMatchObject({ progress: { done: 0, total: 0, percent: 0 }, overdue_count: 0, upcoming: [] });
   });
 
   it('works out health from status and the expected completion date only (FR-017, edge cases)', async () => {
-    const { user, session } = await admin();
+    const { session } = await admin();
     const make = async (name: string, status: string, date: string | null) =>
       (await session.client.post('/api/projects').send({ name, status, expected_completion_date: date })).body;
     const today = await make('Due Today', 'ACTIVE', dayOffset(0));
@@ -192,7 +201,8 @@ describe('project dates, figures and filters (Feature 004 US5)', () => {
     const finished = await make('Finished', 'COMPLETED', dayOffset(-30));
     const held = await make('Held', 'ON_HOLD', dayOffset(-1));
     const undated = await make('Undated', 'PLANNED', null);
-    await createTimelineItem(user.id, { projectId: undated.id, name: 'Late', deadline: dayOffset(-5) });
+    // VM-004 (SC-005): an overdue milestone replaces the former overdue item in this case.
+    await milestoneWith(session.client, undated.id, { name: 'Late', target: dayOffset(-5), tasks: ['IN_PROGRESS'] });
     const archived = await make('Archived Late', 'ACTIVE', dayOffset(-1));
     await session.client.post(`/api/projects/${archived.id}/archive`);
 
@@ -201,7 +211,7 @@ describe('project dates, figures and filters (Feature 004 US5)', () => {
     expect(await health(yesterday.id)).toBe('DELAYED');
     expect(await health(finished.id)).toBe('COMPLETED');
     expect(await health(held.id)).toBe('DELAYED');
-    // An overdue item does not make a project Delayed: it shows as the overdue count.
+    // An overdue milestone does not make a project Delayed: it shows as the overdue count (FR-017).
     expect(await health(undated.id)).toBe('ONGOING');
     expect((await session.client.get(`/api/projects/${undated.id}`)).body.overdue_count).toBe(1);
     expect(await health(archived.id)).toBe('DELAYED');

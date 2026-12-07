@@ -1,61 +1,75 @@
 import type { Prisma } from '@prisma/client';
 import { addDays, fromDateColumn } from '../../lib/india-date';
-import { attentionReasons, isAfterCompletion, projectHealth, projectProgress } from '../../lib/project-health';
-import { currentState, flagsOf, itemInclude } from '../timeline/present';
+import { milestoneProgress, milestoneStatus, overdueDays, projectProgress } from '../../lib/milestone-status';
+import { attentionReasons, projectHealth } from '../../lib/project-health';
+import { vendorsOf } from '../milestones/shared';
 
-// One place that turns a project and its timeline items into the figures the project list, the project page and
-// the dashboard show, so the three always agree (FR-008, FR-009a, FR-023a). Nothing here is stored.
+// VM-004 (FR-016 to FR-018, FR-022, FR-031): one place that turns a project and its VM-002 milestones and tasks into the
+// figures the project directory, the project page and the dashboard show, so they always agree (SC-004). Status,
+// progress and overdue come from VM-002's functions; nothing here is stored or calculated another way.
 
-type ItemRow = Prisma.TimelineItemGetPayload<{ include: typeof itemInclude }>;
+export const figuresInclude = {
+  milestones: {
+    where: { archived: false },
+    select: {
+      id: true,
+      name: true,
+      targetDate: true,
+      responsibleKind: true,
+      tasks: { select: { status: true, archived: true } },
+      vendors: { where: { removedAt: null }, include: { vendor: { select: { id: true, name: true, archived: true } } } },
+    },
+  },
+  tasks: { select: { status: true, archived: true, milestone: { select: { archived: true } } } },
+} satisfies Prisma.ProjectInclude;
 
-interface ProjectRow {
-  status: string;
-  archived: boolean;
-  expectedCompletionDate: Date | null;
+type FigureRow = Prisma.ProjectGetPayload<{ include: typeof figuresInclude }>;
+type ProjectRow = Pick<FigureRow, 'status' | 'archived' | 'expectedCompletionDate' | 'milestones' | 'tasks'>;
+
+// Non-archived milestones with their derived VM-002 status, progress and overdue days.
+export function presentedMilestones(project: Pick<FigureRow, 'milestones'>, today: string) {
+  return project.milestones.map((milestone) => {
+    const status = milestoneStatus(milestone.tasks);
+    const targetDate = milestone.targetDate ? fromDateColumn(milestone.targetDate) : null;
+    return {
+      id: milestone.id,
+      name: milestone.name,
+      target_date: targetDate,
+      status,
+      progress: milestoneProgress(milestone.tasks),
+      overdue_days: overdueDays(targetDate, status, today),
+      responsible_kind: milestone.responsibleKind,
+      vendors: vendorsOf(milestone),
+    };
+  });
 }
 
-function openItems(items: ItemRow[]): ItemRow[] {
-  return items.filter((item) => !item.archived && currentState(item).status !== 'DONE');
-}
-
-export function projectFigures(project: ProjectRow, items: ItemRow[], today: string) {
+export function projectFigures(project: ProjectRow, today: string) {
   const expected = project.expectedCompletionDate ? fromDateColumn(project.expectedCompletionDate) : null;
-  const open = openItems(items);
-  const overdueCount = open.filter((item) => flagsOf(item, today).some((flag) => flag.type === 'OVERDUE')).length;
+  const open = presentedMilestones(project, today).filter((milestone) => milestone.status !== 'COMPLETED');
+  const overdueCount = open.filter((milestone) => milestone.overdue_days !== null).length;
   const health = projectHealth({ status: project.status, expectedCompletionDate: expected, today });
-  const deadlines = open.map((item) => fromDateColumn(item.deadline)).sort();
+  const targets = open.flatMap((milestone) => (milestone.target_date ? [milestone.target_date] : [])).sort();
   return {
-    progress: projectProgress(items.map((item) => ({ status: currentState(item).status, archived: item.archived }))),
+    progress: projectProgress(project.tasks.map((task) => ({ status: task.status, archived: task.archived, milestoneArchived: task.milestone ? task.milestone.archived : null }))),
     overdue_count: overdueCount,
-    next_deadline: deadlines[0] ?? null,
+    // FR-031: the earliest target date among open milestones that have one, or none.
+    next_deadline: targets[0] ?? null,
     health,
-    after_completion_count: items.filter((item) =>
-      isAfterCompletion({ status: currentState(item).status, archived: item.archived, deadline: fromDateColumn(item.deadline) }, expected),
-    ).length,
     reasons: attentionReasons({ health, overdueCount, archived: project.archived }),
   };
 }
 
-// For the "Has items due in the next 7 days" filter (FR-009): an open item due today or within the next 7 days.
-export function hasItemDueWithinWeek(items: ItemRow[], today: string): boolean {
+// The directory's "due in the next 7 days" filter: an open milestone with a target date from today to 7 days ahead.
+export function hasMilestoneDueWithinWeek(project: Pick<FigureRow, 'milestones'>, today: string): boolean {
   const last = addDays(today, 7);
-  return openItems(items).some((item) => {
-    const deadline = fromDateColumn(item.deadline);
-    return deadline >= today && deadline <= last;
-  });
+  return presentedMilestones(project, today).some((milestone) => milestone.status !== 'COMPLETED' && milestone.target_date !== null && milestone.target_date >= today && milestone.target_date <= last);
 }
 
-// The overview's next steps (FR-009a, decision D3): up to 5 open items, earliest deadline first, then by name.
-export function upcomingItems(items: ItemRow[], today: string, limit = 5) {
-  return openItems(items)
-    .sort((a, b) => fromDateColumn(a.deadline).localeCompare(fromDateColumn(b.deadline)) || a.name.localeCompare(b.name))
-    .slice(0, limit)
-    .map((item) => ({
-      id: item.id,
-      name: item.name,
-      item_type: item.itemType,
-      deadline: fromDateColumn(item.deadline),
-      status: currentState(item).status,
-      flags: flagsOf(item, today),
-    }));
+// FR-018: up to 5 open milestones with the nearest target dates, each opening that milestone on the board.
+export function upcomingMilestones(project: Pick<FigureRow, 'milestones'>, today: string, limit = 5) {
+  return presentedMilestones(project, today)
+    .filter((milestone) => milestone.status !== 'COMPLETED' && milestone.target_date !== null)
+    .sort((a, b) => a.target_date!.localeCompare(b.target_date!) || a.name.localeCompare(b.name))
+    .slice(0, limit);
 }

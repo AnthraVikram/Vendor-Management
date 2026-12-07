@@ -8,6 +8,7 @@ import { Skeleton } from '../ui/skeleton';
 import { ArchivedBadge, AssignmentStatusBadge, AvailabilityBadge, ProjectStatusBadge } from '../badges';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { LoadFailure } from '../ui/load-failure';
+import { ResponsibleMilestones, type ResponsibleMilestone } from '../ui/responsible-milestones';
 
 interface ProjectLink {
   id: string;
@@ -19,6 +20,8 @@ interface ProjectLink {
   scope_of_work: string | null;
   note: string | null;
   assignment_status?: string;
+  // VM-004-FR-006: the milestones the vendor is responsible for on this project.
+  responsible_milestones?: ResponsibleMilestone[];
   // Feature 005 FR-018: the sections the vendor works on in this project.
   sections?: { id: string; name: string; role_in_section: string | null }[];
 }
@@ -166,8 +169,10 @@ export function VendorDetail({ id, onTitle }: { id: string; onTitle?: (name: str
           <span className="meta">{projectCount(vendor.project_count ?? 0)}</span>
         </div>
         {links.length > 0 ? (
-          <ul className="plain-list record-rows">
-            {links.map((link) => (
+          // VM-004 (FR-006, FR-036; approved T024-F): each project is an expandable row. Collapsed it shows the project,
+          // its status, the vendor's assignment status and how many milestones it is responsible for; expanded, each one.
+          <ul className="plain-list record-rows link-rows">
+            {links.map((link, index) => (
               <li key={link.id}>
                 <div className="record-row-head">
                   <a href={`#/projects/${link.project_id}`}>{link.project_name}</a>
@@ -180,9 +185,16 @@ export function VendorDetail({ id, onTitle }: { id: string; onTitle?: (name: str
                 {link.role_on_project || link.scope_of_work || link.note ? (
                   <p className="meta">{[link.role_on_project, link.scope_of_work, link.note].filter(Boolean).join(' · ')}</p>
                 ) : null}
-                {link.sections && link.sections.length > 0 ? (
-                  <p className="meta">Sections: {link.sections.map((section) => (section.role_in_section ? `${section.name} (${section.role_in_section})` : section.name)).join(', ')}</p>
-                ) : null}
+                {/* The summary holds no link (axe nested-interactive): it only folds the responsible milestones. */}
+                <details className="link-row" open={index < 2}>
+                  <summary>
+                    {link.responsible_milestones ? (link.responsible_milestones.length === 1 ? 'Responsible for 1 milestone' : `Responsible for ${link.responsible_milestones.length} milestones`) : 'Details'}
+                  </summary>
+                  <ResponsibleMilestones projectId={link.project_id} milestones={link.responsible_milestones} />
+                  {link.sections && link.sections.length > 0 ? (
+                    <p className="meta">Sections: {link.sections.map((section) => (section.role_in_section ? `${section.name} (${section.role_in_section})` : section.name)).join(', ')}</p>
+                  ) : null}
+                </details>
               </li>
             ))}
           </ul>

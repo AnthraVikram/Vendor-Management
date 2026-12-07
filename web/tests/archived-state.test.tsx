@@ -31,7 +31,7 @@ function project(archived: boolean, links: unknown[] = []) {
   return {
     id: 'p1', name: 'Lake House', status: 'ACTIVE', archived, client_name: null, site_location: null, description: null,
     start_date: null, expected_completion_date: null, health: 'ONGOING', progress: { done: 0, total: 0 }, overdue_count: 0,
-    after_completion_count: 0, completed_on: null, upcoming: [], links, past_links: [], schedules: [],
+    completed_on: null, upcoming: [], links, past_links: [], schedules: [],
     sections: [], removed_sections: [], sections_version: '',
   };
 }
@@ -132,7 +132,7 @@ describe('archived records look archived everywhere (US4-4, US4-6, FR-027)', () 
   it('marks an archived vendor on the project vendor cards', async () => {
     const archivedVendor = {
       id: 'l1', vendor_id: 'v1', vendor_name: 'Mehta Carpentry', vendor_archived: true, vendor_phone: '9800000001', vendor_contact_person: null,
-      vendor_categories: [], role_on_project: null, scope_of_work: null, note: null, assignment_status: 'NO_ACTIVITIES', sections: [],
+      vendor_categories: [], role_on_project: null, scope_of_work: null, note: null, assignment_status: 'NO_MILESTONES', sections: [],
     };
     mockRecord('/api/projects/p1', project(false, [archivedVendor]));
     // VM-005-FR-013 (T011): the project's areas are tabs now, so the test opens the tab it checks.

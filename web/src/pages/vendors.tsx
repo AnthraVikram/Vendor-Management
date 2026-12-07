@@ -38,7 +38,10 @@ function list(value: string): string[] {
 }
 
 // `add` and `view` come from dashboard links (#/vendors?add=1, #/vendors?view=archived; Feature 005 FR-021, FR-024).
-export function Vendors({ openVendor, add = false, view: linkedView }: { openVendor: (id: string) => void; add?: boolean; view?: ListView }) {
+// VM-004-FR-036 (approved T024-F): with `pane`, the same directory (search, category, Active and Archived counts) is shown as
+// the left pane of the vendor workspace beside the selected vendor. Rows are links, so the address carries the selection
+// and back and forward follow it; the pane keeps its search, filters and scroll position while the selection changes.
+export function Vendors({ openVendor, add = false, view: linkedView, pane }: { openVendor: (id: string) => void; add?: boolean; view?: ListView; pane?: { selectedId: string } }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [q, setQ] = useState('');
@@ -221,6 +224,50 @@ export function Vendors({ openVendor, add = false, view: linkedView }: { openVen
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not save the vendor');
     }
+  }
+
+  if (pane) {
+    return (
+      <aside className="vendor-pane" aria-label="Vendor directory">
+        <form className="vendor-pane-filters" onSubmit={filter} aria-label="Vendor filters">
+          <label className="search">
+            <span className="visually-hidden">Search</span>
+            <input type="search" aria-label="Search" placeholder="Search vendors, phone, category" value={q} onChange={(event) => setQ(event.target.value)} />
+          </label>
+          <label>
+            <span className="visually-hidden">Category</span>
+            <select aria-label="Category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+              <option value="">Any category</option>
+              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select>
+          </label>
+          <button type="submit" className="secondary">Apply</button>
+        </form>
+        <ViewSwitch view={prefs.view} active={counts.active} archived={counts.archived} onChange={(view) => changePrefs({ view })} />
+        <p className="meta vendor-pane-count">{counts.total === 1 ? '1 vendor' : `${counts.total} vendors`}</p>
+        {error && !loaded ? <LoadFailure message={error} onRetry={() => { setError(''); load().catch((caught: Error) => setError(caught.message)); }} /> : null}
+        {!loaded ? (
+          <Skeleton label="Loading vendors" />
+        ) : vendors.length > 0 ? (
+          <ul className="vendor-pane-list">
+            {vendors.map((vendor) => (
+              <li key={vendor.id}>
+                <a href={`#/vendors/${vendor.id}`} className={`vendor-pane-row${vendor.id === pane.selectedId ? ' is-selected' : ''}`} aria-current={vendor.id === pane.selectedId ? 'page' : undefined}>
+                  <span className="vendor-pane-name">{vendor.name}</span>
+                  <span className="meta">{[(vendor.categories ?? []).map((category) => category.name).join(', '), vendor.locations.join(', ')].filter(Boolean).join(' · ')}</span>
+                  <span className="meta">{vendor.project_count === 1 ? '1 project' : `${vendor.project_count ?? 0} projects`}{vendor.archived ? ' · Archived' : ''}</span>
+                </a>
+              </li>
+            ))}
+            {vendors.length < counts.total ? (
+              <li className="show-more"><button type="button" className="secondary" onClick={() => load({ more: true }).catch((caught: Error) => setError(caught.message))}>Show more</button></li>
+            ) : null}
+          </ul>
+        ) : (
+          <p className="empty">{narrowed ? 'No vendors match your search and filters' : 'No vendors have been added yet'}</p>
+        )}
+      </aside>
+    );
   }
 
   return (

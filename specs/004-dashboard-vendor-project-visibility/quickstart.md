@@ -21,7 +21,11 @@ npm.cmd test
 | Attention list with Delayed projects, Ongoing projects with overdue milestones, and a Completed project | FR-022 | Each listed once with every reason; Delayed first, then most overdue milestones; Completed excluded |
 | Business overview counts | FR-023 | Exactly the four counts, each opening its list; "In progress" means above 0% and below 100% |
 | Count tiles across every project status and archived projects | FR-024 | Each project counted in exactly one of the five project tiles; no count twice |
-| Project progress list, recently updated projects and the recent-changes feed | FR-026 | Up to 10, 5 and 10 entries; financial entries carry no amount |
+| Project progress list, recently updated projects and the recent-changes feed | FR-026 | Progress up to 10; amended 2026-12-03: recently updated and recent changes show 10, then more on scroll; financial entries carry no amount |
+| Scroll each bottom panel to its end, adding records between pages; fail a page and retry | FR-034, SC-006 | Every record once, in order; rows kept on failure; other panels unaffected; end-of-list shown |
+| Bottom panels at 1150, 768 and 390 pixels | FR-034, SC-006 | Equal heights (and widths in a row), aligned; no scrollbar visible; wheel, touch and keyboard scroll |
+| Each chart against its counts | FR-035 | Same numbers; each part opens its list |
+| Vendor workspace: select, reload, back | FR-036 | Right side and address follow the selection; list keeps its place |
 | Every dashboard number opened | SC-001 | The list has that many records |
 | No task date or missing-update anywhere | FR-032 | Absent |
 

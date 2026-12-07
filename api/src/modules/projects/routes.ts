@@ -14,8 +14,7 @@ import { assignmentStatuses } from '../links/statuses';
 import { createBlueprint } from '../sections/routes';
 import { currentSectionsOf, sectionsPayload } from '../sections/present';
 import { DEFAULT_SECTIONS } from '../../lib/blueprint';
-import { itemInclude } from '../timeline/present';
-import { hasItemDueWithinWeek, projectFigures, upcomingItems } from './figures';
+import { figuresInclude, hasMilestoneDueWithinWeek, projectFigures, upcomingMilestones } from './figures';
 
 const DATE_MESSAGE = 'Enter a date as YYYY-MM-DD.';
 const ORDER_MESSAGE = 'The expected completion date cannot be before the start date.';
@@ -130,12 +129,14 @@ const listQuerySchema = z.object({
   due_within_7: z.enum(['true'], { message: 'Use due_within_7=true or leave it out.' }).optional(),
   // Feature 005 FR-020, FR-021: the dashboard's "Projects in progress" count opens this list.
   progress: z.enum(['in_progress'], { message: 'Use progress=in_progress or leave it out.' }).optional(),
+  // VM-004-FR-035: each part of the dashboard health chart opens the projects with that health (SC-001).
+  health: z.enum(['ONGOING', 'DELAYED', 'COMPLETED'], { message: 'Use health=ONGOING, DELAYED or COMPLETED, or leave it out.' }).optional(),
   sort: z.enum(['name', 'status', 'expected_completion', 'progress'], { message: 'Sort by name, status, expected completion or progress.' }).optional(),
 }).merge(listViewSchema);
 
 const STATUS_ORDER: Record<string, number> = { PLANNED: 0, ACTIVE: 1, ON_HOLD: 2, COMPLETED: 3 };
 
-// In progress (FR-020): not archived, not Completed, with items, and above 0% and below 100%.
+// In progress (VM-004-FR-023): not archived, not Completed, VM-002 progress above 0% and below 100%.
 export function isInProgress(project: { archived: boolean; status: string }, progress: { done: number; total: number }): boolean {
   return !project.archived && project.status !== 'COMPLETED' && progress.total > 0 && progress.done > 0 && progress.done < progress.total;
 }
@@ -162,7 +163,7 @@ projectRouter.get(
   asyncRoute(async (req, res) => {
     const includeArchived = req.query.include_archived === 'true';
     // An optional status narrows the list for the dashboard project tiles (US4-6).
-    const { status, q, has_overdue: hasOverdue, due_within_7: dueWithinWeek, progress, sort, ...view } = listQuerySchema.parse(req.query);
+    const { status, q, has_overdue: hasOverdue, due_within_7: dueWithinWeek, progress, health, sort, ...view } = listQuerySchema.parse(req.query);
     // Both views are read, so the Active and Archived counts can be given for the same search and filters (FR-026).
     const projects = await prisma.project.findMany({
       where: {
@@ -179,17 +180,18 @@ projectRouter.get(
           : {}),
       },
       include: {
-        timelineItems: { where: { archived: false }, include: itemInclude },
+        ...figuresInclude,
         _count: { select: { links: { where: { removedAt: null } } } },
       },
       orderBy: { name: 'asc' },
     });
     const today = todayInIndia();
     const rows = projects
-      .map((project) => ({ project, figures: projectFigures(project, project.timelineItems, today) }))
+      .map((project) => ({ project, figures: projectFigures(project, today) }))
       .filter(({ figures }) => !hasOverdue || figures.overdue_count > 0)
-      .filter(({ project }) => !dueWithinWeek || hasItemDueWithinWeek(project.timelineItems, today))
-      .filter(({ project, figures }) => !progress || isInProgress(project, figures.progress));
+      .filter(({ project }) => !dueWithinWeek || hasMilestoneDueWithinWeek(project, today))
+      .filter(({ project, figures }) => !progress || isInProgress(project, figures.progress))
+      .filter(({ figures }) => !health || figures.health === health);
     const sorted =
       sort === 'status'
         ? sortBy(rows, ({ project }) => STATUS_ORDER[project.status])
@@ -265,7 +267,7 @@ projectRouter.get(
             },
           },
         },
-        timelineItems: { where: { archived: false }, include: itemInclude },
+        ...figuresInclude,
         schedules: {
           where: { archived: false },
           orderBy: [{ workDate: 'asc' }, { startTime: 'asc' }],
@@ -283,7 +285,7 @@ projectRouter.get(
         })
       : [];
     const today = todayInIndia();
-    const figures = projectFigures(project, project.timelineItems, today);
+    const figures = projectFigures(project, today);
     const [statusOf, past, completion, sections, sectionsOf] = await Promise.all([
       assignmentStatuses({ projectId: project.id }),
       // Removed assignments, kept as read-only past assignments (FR-013a). They have no status and are not counted.
@@ -301,12 +303,14 @@ projectRouter.get(
       health: figures.health,
       progress: figures.progress,
       overdue_count: figures.overdue_count,
-      after_completion_count: figures.after_completion_count,
-      upcoming: upcomingItems(project.timelineItems, today),
+      // FR-018: up to 5 open milestones, nearest target date first. The after-completion count is gone (SET-31).
+      upcoming: upcomingMilestones(project, today),
       completed_on: completion ? indiaDateOf(completion.createdAt) : null,
       ...sections,
       links: project.links.map((link) => ({
-        assignment_status: statusOf(link.vendor.id, project.id),
+        // VM-004-FR-007, FR-011: assignment status and the milestones this vendor is responsible for.
+        assignment_status: statusOf(link.vendor.id, project.id).status,
+        responsible_milestones: statusOf(link.vendor.id, project.id).milestones,
         sections: sectionsOf(link.vendor.id, project.id).map(({ id, name }) => ({ id, name })),
         id: link.id,
         vendor_id: link.vendor.id,

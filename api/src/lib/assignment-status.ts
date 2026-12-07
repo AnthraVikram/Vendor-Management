@@ -1,17 +1,20 @@
-// Assignment status (FR-010): worked out from the vendor's non-archived items on the project, never stored.
+import type { MilestoneStatus } from '@prisma/client';
 
-export type AssignmentStatus = 'NO_ACTIVITIES' | 'NOT_STARTED' | 'IN_PROGRESS' | 'DELAYED' | 'COMPLETED';
+// VM-004-FR-011: worked out from the vendor's non-archived milestones on the project ("its milestones"), never stored.
+// Milestone status is VM-002's (FR-025); overdue is VM-002's separate flag (FR-033), not a status.
 
-export interface AssignmentItem {
-  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'DONE';
+export type AssignmentStatus = 'NO_MILESTONES' | 'NOT_STARTED' | 'IN_PROGRESS' | 'DELAYED' | 'COMPLETED';
+
+export interface AssignmentMilestone {
+  status: MilestoneStatus;
   overdue: boolean;
 }
 
 // The first rule that matches decides.
-export function assignmentStatus(items: AssignmentItem[]): AssignmentStatus {
-  if (items.length === 0) return 'NO_ACTIVITIES';
-  if (items.some((item) => item.overdue)) return 'DELAYED';
-  if (items.every((item) => item.status === 'DONE')) return 'COMPLETED';
-  if (items.some((item) => item.status !== 'NOT_STARTED')) return 'IN_PROGRESS';
+export function assignmentStatus(milestones: AssignmentMilestone[]): AssignmentStatus {
+  if (milestones.length === 0) return 'NO_MILESTONES';
+  if (milestones.some((milestone) => milestone.overdue)) return 'DELAYED';
+  if (milestones.every((milestone) => milestone.status === 'COMPLETED')) return 'COMPLETED';
+  if (milestones.some((milestone) => milestone.status !== 'NOT_STARTED')) return 'IN_PROGRESS';
   return 'NOT_STARTED';
 }

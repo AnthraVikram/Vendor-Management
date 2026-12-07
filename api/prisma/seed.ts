@@ -381,15 +381,17 @@ export async function seed(prisma: PrismaClient): Promise<void> {
 
   // VM-002 T034 (VM-PILOT-FR-002): milestones and tasks on Lake House: a completed milestone, an overdue milestone with
   // several vendors, an upcoming one, an empty undated one, standalone tasks, a milestone schedule and task-status
-  // history. Found again by project and name, so a second run adds nothing. The legacy timeline items above stay as
-  // sample earlier records: until VM-004 moves its figures to milestones, its dashboard and assignment statuses read them.
+  // history. Found again by project and name, so a second run adds nothing. The legacy timeline items above stay only as
+  // sample earlier timeline records (SET-28). VM-004 (T027): the dashboard groups, assignment statuses and attention list
+  // read the milestones below, so every group and every assignment status has a sample on milestones.
   type SampleStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'DONE';
-  async function sampleMilestone(input: { name: string; target: number | null; kind: 'NONE' | 'FIRM_TEAM' | 'VENDORS'; vendorIds?: string[]; tasks: [string, SampleStatus][] }) {
-    const existing = await prisma.milestone.findFirst({ where: { projectId: lake.id, name: input.name } });
+  async function sampleMilestone(input: { name: string; target: number | null; kind: 'NONE' | 'FIRM_TEAM' | 'VENDORS'; vendorIds?: string[]; tasks: [string, SampleStatus][]; projectId?: string }) {
+    const projectId = input.projectId ?? lake.id;
+    const existing = await prisma.milestone.findFirst({ where: { projectId, name: input.name } });
     if (existing) return existing;
     const milestone = await prisma.milestone.create({
       data: {
-        projectId: lake.id,
+        projectId,
         name: input.name,
         targetDate: input.target === null ? null : toDateColumn(addDays(today, input.target)),
         responsibleKind: input.kind,
@@ -397,13 +399,13 @@ export async function seed(prisma: PrismaClient): Promise<void> {
         vendors: { create: (input.vendorIds ?? []).map((vendorId) => ({ vendorId, ...stampCreate(office.id) })) },
       },
     });
-    for (const [name, status] of input.tasks) await sampleTask(name, status, milestone.id);
+    for (const [name, status] of input.tasks) await sampleTask(name, status, milestone.id, projectId);
     return milestone;
   }
-  async function sampleTask(name: string, status: SampleStatus, milestoneId: string | null) {
-    const existing = await prisma.task.findFirst({ where: { projectId: lake.id, name } });
+  async function sampleTask(name: string, status: SampleStatus, milestoneId: string | null, projectId: string = lake.id) {
+    const existing = await prisma.task.findFirst({ where: { projectId, name } });
     if (existing) return existing;
-    const task = await prisma.task.create({ data: { projectId: lake.id, milestoneId, name, status, ...stampCreate(office.id) } });
+    const task = await prisma.task.create({ data: { projectId, milestoneId, name, status, ...stampCreate(office.id) } });
     // Each step a staff member took, oldest first (FR-016): Not Started, then In Progress, then Done.
     const steps: SampleStatus[] = status === 'DONE' ? ['IN_PROGRESS', 'DONE'] : status === 'IN_PROGRESS' ? ['IN_PROGRESS'] : [];
     let previous: SampleStatus = 'NOT_STARTED';
@@ -427,6 +429,30 @@ export async function seed(prisma: PrismaClient): Promise<void> {
   await sampleMilestone({ name: 'Modular kitchen installation', target: 12, kind: 'VENDORS', vendorIds: [mehta.id], tasks: [['Kitchen cabinet fitting', 'NOT_STARTED'], ['Countertop template', 'NOT_STARTED']] });
   await sampleMilestone({ name: 'Handover', target: null, kind: 'FIRM_TEAM', tasks: [] });
   await sampleTask('Arrange site cleaning', 'NOT_STARTED', null);
+  // VM-004 (T027): a milestone due today, one coming soon, one upcoming on the Delayed project, and completed ones on the
+  // Completed project, so every dashboard group and assignment status (No milestones, Not Started, In Progress, Delayed,
+  // Completed) has a sample. Mehta on Studio Fit-out and Nair on Riverside Clinic stay with no milestones.
+  await sampleMilestone({ name: 'Site measurement sign-off', target: 0, kind: 'FIRM_TEAM', tasks: [['Measure every room', 'IN_PROGRESS']] });
+  await sampleMilestone({ name: 'Loose furniture design', target: 5, kind: 'VENDORS', vendorIds: [joseph.id], projectId: studio.id, tasks: [['Furniture sketches', 'NOT_STARTED']] });
+  await sampleMilestone({ name: 'Clinic false ceiling', target: 10, kind: 'VENDORS', vendorIds: [khan.id], projectId: riverside.id, tasks: [['Ceiling frame', 'IN_PROGRESS'], ['Board fixing', 'NOT_STARTED']] });
+  await sampleMilestone({ name: 'Full rewiring', target: -35, kind: 'VENDORS', vendorIds: [rao.id], projectId: hill.id, tasks: [['Rewire every room', 'DONE']] });
+  await sampleMilestone({ name: 'Exterior painting', target: -40, kind: 'VENDORS', vendorIds: [iyer.id], projectId: hill.id, tasks: [['Primer and final coat', 'DONE']] });
+  // Delays and coordination issues at milestone, task and project level (VM-004-FR-021).
+  const wiringTask = await prisma.task.findFirst({ where: { projectId: lake.id, name: 'Concealed wiring, first floor' } });
+  const milestoneDelay = 'Wiring cable delivery slipped by a week';
+  if (!(await prisma.delay.findFirst({ where: { projectId: lake.id, reason: milestoneDelay } }))) {
+    await prisma.delay.create({ data: { projectId: lake.id, milestoneId: electricalMilestone.id, reason: milestoneDelay, ...stampCreate(office.id) } });
+  }
+  const taskIssue = 'Plumber and electrician both need the first-floor walls open on the same day';
+  if (wiringTask && !(await prisma.coordinationIssue.findFirst({ where: { projectId: lake.id, description: taskIssue } }))) {
+    await prisma.coordinationIssue.create({
+      data: { projectId: lake.id, taskId: wiringTask.id, description: taskIssue, ...stampCreate(office.id), vendors: { create: [{ vendorId: rao.id, ...stampCreate(office.id) }, { vendorId: patel.id, ...stampCreate(office.id) }] } },
+    });
+  }
+  const projectDelay = 'Clinic closed to contractors during the licence inspection';
+  if (!(await prisma.delay.findFirst({ where: { projectId: riverside.id, reason: projectDelay } }))) {
+    await prisma.delay.create({ data: { projectId: riverside.id, reason: projectDelay, ...stampCreate(office.id) } });
+  }
   await sampleTask('Confirm utility access', 'DONE', null);
   if (!(await prisma.workSchedule.findFirst({ where: { projectId: lake.id, task: 'Wall chasing for conduits' } }))) {
     await prisma.workSchedule.create({

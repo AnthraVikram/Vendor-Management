@@ -27,24 +27,20 @@ describe('timeline flags', () => {
     expect(flagsFor(item({ archived: true, status: 'IN_PROGRESS', lastUpdateOn: '2026-10-01' }), today)).toEqual([]);
   });
 
-  it('flags Missing update only for In progress items with no update for more than 7 days', () => {
-    expect(flagsFor(item({ status: 'IN_PROGRESS', lastUpdateOn: '2026-10-20' }), today)).toEqual([
-      { type: 'MISSING_UPDATE', last_update_on: '2026-10-20' },
-    ]);
+  // VM-004-FR-032 (SC-005): replaces "flags Missing update only for In progress items with no update for more than 7
+  // days". No missing-update flag is raised anywhere, however long an item has gone without an update.
+  it('never flags Missing update, however stale the item is (VM-004-FR-032)', () => {
+    expect(flagsFor(item({ status: 'IN_PROGRESS', lastUpdateOn: '2026-10-20' }), today)).toEqual([]);
+    expect(flagsFor(item({ status: 'IN_PROGRESS', lastUpdateOn: '2026-01-01' }), today)).toEqual([]);
     expect(flagsFor(item({ status: 'IN_PROGRESS', lastUpdateOn: '2026-10-21' }), today)).toEqual([]);
     expect(flagsFor(item({ status: 'NOT_STARTED', lastUpdateOn: null }), today)).toEqual([]);
     expect(flagsFor(item({ status: 'NOT_STARTED', lastUpdateOn: '2026-09-01' }), today)).toEqual([]);
   });
 
   it('returns every flag that applies', () => {
-    expect(flagsFor(item({ status: 'IN_PROGRESS', deadline: '2026-10-26', lastUpdateOn: '2026-10-20' }), today)).toEqual([
-      { type: 'OVERDUE', days_overdue: 2 },
-      { type: 'MISSING_UPDATE', last_update_on: '2026-10-20' },
-    ]);
-    expect(flagsFor(item({ status: 'IN_PROGRESS', deadline: '2026-10-31', lastUpdateOn: '2026-10-20' }), today)).toEqual([
-      { type: 'DUE_SOON' },
-      { type: 'MISSING_UPDATE', last_update_on: '2026-10-20' },
-    ]);
+    // VM-004-FR-032: a stale item now carries only its date flag.
+    expect(flagsFor(item({ status: 'IN_PROGRESS', deadline: '2026-10-26', lastUpdateOn: '2026-10-20' }), today)).toEqual([{ type: 'OVERDUE', days_overdue: 2 }]);
+    expect(flagsFor(item({ status: 'IN_PROGRESS', deadline: '2026-10-31', lastUpdateOn: '2026-10-20' }), today)).toEqual([{ type: 'DUE_SOON' }]);
   });
 
   it('never returns Overdue and Due soon together', () => {

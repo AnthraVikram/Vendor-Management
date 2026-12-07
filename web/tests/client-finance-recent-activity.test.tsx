@@ -18,19 +18,22 @@ const entries = [
   { id: 'h5', action: 'WARNING_CONFIRMED', target: { kind: 'client_purchase_order', ...lake }, status: 'SUBMITTED', changes: {}, details: { warning: 'PENDING_REVISION', record_status: 'SUBMITTED' }, created_at: at, created_by: asha },
   { id: 'h6', action: 'ATTACHED', target: { kind: 'client_quotation', ...lake }, status: 'APPROVED', changes: {}, details: { document_title: 'Signed quotation', record_status: 'APPROVED' }, created_at: at, created_by: asha },
 ];
+// VM-004 (FR-034, SC-005): Recent activity is paged by its own feed; the overview keeps counts, health and progress.
 const overview = {
   counts: { vendors_all: 0, vendors_archived: 0, projects_not_archived: 1, projects_in_progress: 0, projects_archived: 0 },
+  health: { ONGOING: 1, DELAYED: 0, COMPLETED: 0 },
   progress: [],
-  recently_updated: [],
-  recent_activity: entries,
 };
 
 beforeEach(() => {
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} takeRecords() { return []; } });
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo) => {
     const url = String(input);
     if (url === '/api/dashboard/summary') return json(200, { vendors: { active: 0 }, projects: { PLANNED: 0, ACTIVE: 1, ON_HOLD: 0, COMPLETED: 0 }, projects_archived: 0 });
     if (url === '/api/dashboard/overview') return json(200, overview);
-    if (url === '/api/dashboard') return json(200, { today: '2026-11-18', items: [], attention_projects: [], overdue: [], due_soon: [], missing_update: [], recent_delays_and_issues: [] });
+    if (url === '/api/dashboard') return json(200, { today: '2026-11-18', milestones: [], attention_projects: [] });
+    if (url === '/api/dashboard/feeds/activity') return json(200, { items: entries, next_cursor: null });
+    if (url.startsWith('/api/dashboard/feeds/')) return json(200, { items: [], next_cursor: null });
     return json(200, []);
   }));
 });
@@ -41,8 +44,9 @@ describe('client finance in Recent activity', () => {
   it('keeps the Feature 003 advance line as it is and adds a status to every Feature 006 line, with no amounts', async () => {
     render(<Dashboard />);
     const panel = (await screen.findByRole('heading', { name: 'Recent activity' })).closest('section')!;
-    const items = within(panel).getAllByRole('listitem').map((item) => item.textContent ?? '');
-    expect(items[0]).toBe('Created: Client advance on Lake HouseAsha Admin18 Nov 2026, 10:30');
+    const items = (await within(panel).findAllByRole('listitem')).map((item) => item.textContent ?? '');
+    // VM-004 (SET-32): the line now sits on the activity timeline with "who · when" below it; the wording is unchanged.
+    expect(items[0]).toBe('Created: Client advance on Lake HouseAsha Admin · 18 Nov 2026, 10:30');
     expect(items[1]).toContain('Verified: Client advance on Lake House · Verified');
     expect(items[2]).toContain('Reversed: Client receipt on Lake House · Reversed');
     expect(items[3]).toContain('Status changed: Client quotation on Lake House · Under review');

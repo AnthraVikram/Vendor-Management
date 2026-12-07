@@ -45,7 +45,7 @@ function vendor(overrides: Record<string, unknown> = {}) {
       { id: 'l2', project_id: 'p2', project_name: 'Studio Fit-out', project_status: 'PLANNED', project_archived: false, role_on_project: null, scope_of_work: null, note: null, assignment_status: 'NOT_STARTED' },
       { id: 'l3', project_id: 'p3', project_name: 'Hill Villa', project_status: 'COMPLETED', project_archived: false, role_on_project: null, scope_of_work: null, note: null, assignment_status: 'COMPLETED' },
       { id: 'l4', project_id: 'p4', project_name: 'Old Office', project_status: 'ACTIVE', project_archived: true, role_on_project: null, scope_of_work: null, note: null, assignment_status: 'DELAYED' },
-      { id: 'l5', project_id: 'p5', project_name: 'New Clinic', project_status: 'PLANNED', project_archived: false, role_on_project: null, scope_of_work: null, note: null, assignment_status: 'NO_ACTIVITIES' },
+      { id: 'l5', project_id: 'p5', project_name: 'New Clinic', project_status: 'PLANNED', project_archived: false, role_on_project: null, scope_of_work: null, note: null, assignment_status: 'NO_MILESTONES' },
     ],
     ...overrides,
   };
@@ -117,7 +117,7 @@ describe('vendor profile assignment status (US3)', () => {
       ['Studio Fit-out', 'Not started'],
       ['Hill Villa', 'Completed'],
       ['Old Office', 'Delayed'],
-      ['New Clinic', 'No activities'],
+      ['New Clinic', 'No milestones'],
     ];
     for (const [project, label] of expected) {
       const row = within(section).getByRole('link', { name: project }).closest('li')!;
