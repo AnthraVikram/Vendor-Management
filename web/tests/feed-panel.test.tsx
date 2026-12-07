@@ -21,9 +21,15 @@ class FakeObserver {
   takeRecords() { return []; }
 }
 
-function reachEnd() {
-  const live = observed.filter((entry) => !entry.disconnected);
-  act(() => live[live.length - 1].callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+// The panel creates its end-of-list watcher in an effect just after a page renders, so wait for a live one before
+// firing it: firing as soon as the rows appear raced that effect under load (2 in 30 runs, 2026-12-07).
+async function reachEnd() {
+  let live: (typeof observed)[number] | undefined;
+  await waitFor(() => {
+    live = observed.filter((entry) => !entry.disconnected).pop();
+    expect(live).toBeDefined();
+  });
+  act(() => live!.callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
 }
 
 function pages(responses: (() => { items: Row[]; next_cursor: string | null } | Error)[]) {
@@ -64,9 +70,9 @@ describe('feed panel (VM-004-FR-034, T030)', () => {
     panel();
     expect(await screen.findByText('Row 1')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /load more/i })).toBeNull();
-    reachEnd();
+    await reachEnd();
     expect(await screen.findByText('Row 20')).toBeInTheDocument();
-    reachEnd();
+    await reachEnd();
     expect(await screen.findByText("That's everything")).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(24);
     expect(calls).toEqual(['/api/dashboard/feeds/activity', '/api/dashboard/feeds/activity?cursor=c1', '/api/dashboard/feeds/activity?cursor=c2']);
@@ -100,7 +106,7 @@ describe('feed panel (VM-004-FR-034, T030)', () => {
     const calls = pages([() => ({ items: rows(1, 10), next_cursor: 'c1' }), () => new Error('down'), () => ({ items: rows(11, 2), next_cursor: null })]);
     panel();
     await screen.findByText('Row 1');
-    reachEnd();
+    await reachEnd();
     expect(await screen.findByText(/Couldn't load more/, { selector: 'p.feed-failed' })).toBeInTheDocument();
     expect(screen.getByText('Row 10')).toBeInTheDocument();
     expect(screen.getByText("Couldn't load more", { selector: '[aria-live]' })).toBeInTheDocument();

@@ -45,7 +45,7 @@ function lastListQuery(fetchMock: ReturnType<typeof mockFetch>): Record<string, 
 }
 
 describe('project directory', () => {
-  it('shows each project\'s status, dates, vendors, progress, health, overdue count and next deadline (US5-1)', async () => {
+  it('shows each project\'s status, dates, vendors, progress, health, overdue count and next target date (US5-1, VM-004 T038)', async () => {
     mockFetch([[lake, studio]]);
     render(<Projects openProject={() => undefined} />);
     const table = await screen.findByRole('table', { name: 'Projects' });
@@ -60,6 +60,10 @@ describe('project directory', () => {
     expect(within(lakeRow).getByText('2 overdue')).toBeInTheDocument();
     // Superseded (Feature 005 FR-042, T042): dates read "9 Nov 2026" and recorded times "9 Nov 2026, 14:05".
     expect(within(lakeRow).getByText('5 Nov 2026')).toBeInTheDocument();
+    // VM-004 T038 (FR-031, VM-005-FR-039): the column is the milestones' "Target date", never "deadline".
+    expect(within(table).getByRole('columnheader', { name: 'Target date' })).toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: /deadline/i })).toBeNull();
+    expect(within(lakeRow).getByText('5 Nov 2026').closest('td')).toHaveAttribute('data-label', 'Target date');
 
     const studioRow = within(table).getByRole('button', { name: 'Studio Fit-out' }).closest('tr')!;
     expect(within(studioRow).getAllByText('Not set')).toHaveLength(4);

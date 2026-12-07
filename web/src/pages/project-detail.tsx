@@ -233,7 +233,8 @@ function responsibleOf(milestone: UpcomingMilestone) {
   if (milestone.responsible_kind === 'FIRM_TEAM') return 'Firm team';
   if (milestone.vendors.length === 0) return 'No responsible party';
   return milestone.vendors.map((vendor, index) => (
-    <span key={vendor.id}>{index > 0 ? ', ' : ''}<a href={`#/vendors/${vendor.id}`}>{vendor.name}</a></span>
+    // Spec edge case: an archived responsible vendor is still shown, marked archived.
+    <span key={vendor.id}>{index > 0 ? ', ' : ''}<a href={`#/vendors/${vendor.id}`}>{vendor.name}</a>{vendor.archived ? <> <ArchivedBadge /></> : null}</span>
   ));
 }
 

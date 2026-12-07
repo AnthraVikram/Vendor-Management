@@ -81,11 +81,20 @@ describe('project overview', () => {
     expect(first.getByText(badgeText('Milestone status: In Progress'))).toBeInTheDocument();
     expect(first.getByText('Overdue 31 days')).toBeInTheDocument();
     expect(first.getByRole('link', { name: 'AquaFix Plumbing' })).toHaveAttribute('href', '#/vendors/v2');
+    expect(first.getByRole('link', { name: 'AquaFix Plumbing' }).parentElement).not.toHaveTextContent('Archived');
     expect(stops[0]).toHaveTextContent('Target date 2 Nov 2026');
     expect(stops[0]).toHaveTextContent('1 of 3 tasks done');
     expect(within(overview).getByText(/^Today ·/)).toBeInTheDocument();
     // Nothing the header and side column already show, and no task dates or after-completion notice (FR-032, SET-31).
     expect(within(overview).queryByText(/items? done|overdue items?|Health|Deadline|due after the expected completion date/i)).toBeNull();
+  });
+
+  // VM-004 Edge Cases (T035): an archived responsible vendor is still shown on the path, marked Archived.
+  it('marks an archived responsible vendor on the milestone path', async () => {
+    mockFetch(project({ upcoming: [upcomingMilestone(1, '2026-11-02', { vendors: [{ id: 'v9', name: 'Old Glass Works', archived: true }] })] }));
+    render(<ProjectDetail id="p1" tab="overview" />);
+    const overview = await screen.findByRole('region', { name: 'Overview' });
+    expect(within(overview).getByRole('link', { name: 'Old Glass Works' }).parentElement).toHaveTextContent('Old Glass Works Archived');
   });
 
   it('says so when there is no open milestone with a target date', async () => {

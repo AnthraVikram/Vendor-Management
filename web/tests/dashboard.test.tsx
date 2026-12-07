@@ -109,6 +109,18 @@ describe('dashboard milestone groups (VM-004 US4, FR-019, FR-020)', () => {
   });
 });
 
+describe('archived responsible vendors (VM-004 Edge Cases, T035)', () => {
+  it('still shows an archived responsible vendor on the milestone row, marked Archived', async () => {
+    const rows = milestones.map((row) => (row.id === 'm1' ? { ...row, responsible: { ...row.responsible, vendors: [{ id: 'v2', name: 'AquaFix Plumbing', archived: true }, { id: 'v1', name: 'Sri Electricals', archived: false }] } } : row));
+    mockDashboard({ dashboard: dashboardBody({ milestones: rows }) });
+    render(<Dashboard />);
+    const first = within(await groupRegion()).getAllByRole('row')[1];
+    const archived = within(first).getByRole('link', { name: 'AquaFix Plumbing' }).parentElement!;
+    expect(archived).toHaveTextContent('AquaFix Plumbing Archived');
+    expect(within(first).getByRole('link', { name: 'Sri Electricals' }).parentElement).not.toHaveTextContent('Archived');
+  });
+});
+
 describe('projects needing attention (VM-004 US4-5, FR-022)', () => {
   it('lists each project once with health, VM-002 progress and every reason, opening the project', async () => {
     mockDashboard();

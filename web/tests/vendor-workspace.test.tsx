@@ -60,7 +60,13 @@ describe('vendor workspace (VM-004-FR-036, T033)', () => {
     expect(selected).toHaveAttribute('href', '#/vendors/v1');
     expect(within(pane).getByRole('link', { name: /AquaFix Plumbing/ })).toHaveAttribute('href', '#/vendors/v2');
     expect(within(pane).getByRole('link', { name: /AquaFix Plumbing/ })).not.toHaveAttribute('aria-current');
+    // FR-036 as clarified (SET-34; approved T024-F): the pane offers search, category and Active/Archived only. Location,
+    // availability and linked-project filters stay on the full directory page.
     expect(within(pane).getByRole('searchbox', { name: 'Search' })).toBeInTheDocument();
+    expect(within(pane).getByRole('combobox', { name: 'Category' })).toBeInTheDocument();
+    expect(within(pane).getByRole('radio', { name: /Active/ })).toBeInTheDocument();
+    expect(within(pane).getByRole('radio', { name: /Archived/ })).toBeInTheDocument();
+    for (const name of ['Location', 'Availability', 'Linked project']) expect(within(pane).queryByRole('textbox', { name }) ?? within(pane).queryByRole('combobox', { name })).toBeNull();
     expect(await screen.findByRole('heading', { level: 1, name: 'Sri Venkateshwara Electricals & Automation' })).toBeInTheDocument();
   });
 

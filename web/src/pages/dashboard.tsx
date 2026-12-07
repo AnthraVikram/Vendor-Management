@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import { HealthBadge, StatusPill } from '../badges';
+import { ArchivedBadge, HealthBadge, StatusPill } from '../badges';
 import { formatDate, formatDateTime } from '../time';
 import { FeedPanel } from '../ui/feed-panel';
 import { LoadFailure } from '../ui/load-failure';
@@ -167,7 +167,8 @@ function Responsible({ row }: { row: MilestoneRow }) {
     return (
       <>
         {row.responsible.vendors.map((vendor, index) => (
-          <span key={vendor.id}>{index > 0 ? ', ' : ''}<a href={`#/vendors/${vendor.id}`}>{vendor.name}</a></span>
+          // Spec edge case: an archived responsible vendor is still shown, marked archived.
+          <span key={vendor.id}>{index > 0 ? ', ' : ''}<a href={`#/vendors/${vendor.id}`}>{vendor.name}</a>{vendor.archived ? <> <ArchivedBadge /></> : null}</span>
         ))}
       </>
     );

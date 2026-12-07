@@ -249,7 +249,8 @@ export function Projects({
                   <th>Progress</th>
                   <th>Health</th>
                   <th className="count">Overdue</th>
-                  <th>Next deadline</th>
+                  {/* VM-004 T038 (FR-031, VM-005-FR-039): the earliest target date among the project's open milestones. */}
+                  <th>Target date</th>
                 </tr>
               </thead>
               <tbody>
@@ -270,7 +271,7 @@ export function Projects({
                     <td data-label="Progress">{project.progress ? <ProgressMeter progress={project.progress} /> : null}</td>
                     <td data-label="Health">{project.health ? <HealthBadge health={project.health} /> : null}</td>
                     <td data-label="Overdue" className="count">{project.overdue_count ? `${project.overdue_count} overdue` : <span className="muted">None</span>}</td>
-                    <td data-label="Next deadline">{project.next_deadline ? formatDate(project.next_deadline) : <span className="muted">None</span>}</td>
+                    <td data-label="Target date">{project.next_deadline ? formatDate(project.next_deadline) : <span className="muted">None</span>}</td>
                   </tr>
                 ))}
               </tbody>

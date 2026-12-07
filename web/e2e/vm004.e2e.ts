@@ -165,3 +165,68 @@ test('vendor profile alone below 1150 px', async ({ page }) => {
   await expect(page.getByRole('complementary', { name: 'Vendor directory' })).toHaveCount(0);
   await expectNoSidewaysScroll(page);
 });
+
+// VM-004 T039 (plan, Tests for the redesign): touch scrolling at phone widths. Each swipe is a finger drag sent as raw
+// touch events (DevTools Input.dispatchTouchEvent), which Chromium scrolls like a real touch screen; the higher-level
+// synthesizeScrollGesture did not scroll in headless Chromium. Emulated touch, not a real device: the manual checklist
+// in verification.md covers a phone.
+type Cdp = Awaited<ReturnType<ReturnType<Page['context']>['newCDPSession']>>;
+async function swipeUp(page: Page, cdp: Cdp, target: ReturnType<Page['locator']>) {
+  const box = (await target.boundingBox())!;
+  const x = Math.round(box.x + box.width / 2);
+  const start = Math.round(box.y + box.height * 0.85);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: start }] });
+  for (let step = 1; step <= 12; step += 1) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: start - step * 20 }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(250);
+}
+
+for (const width of [375, 390]) {
+  test.describe(`touch scrolling at ${width} px`, () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test('a swipe inside a panel scrolls only that panel and loads its next pages; the others stay on their first page', async ({ page }) => {
+      const requests = await openDashboard(page, width, 844);
+      const delays = page.locator('.feed-panel').nth(0);
+      const viewport = delays.locator('.feed-viewport');
+      await viewport.scrollIntoViewIfNeeded();
+      const cdp = await page.context().newCDPSession(page);
+      const pageBefore = await page.evaluate(() => window.scrollY);
+      await swipeUp(page, cdp, viewport);
+      expect(await viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      // Inside the panel the swipe moves the list, not the page.
+      expect(await page.evaluate(() => window.scrollY)).toBe(pageBefore);
+      const end = delays.locator('.feed-state', { hasText: "That's everything" });
+      for (let turn = 0; turn < 40 && (await end.count()) === 0; turn += 1) await swipeUp(page, cdp, viewport);
+      await expect(end).toBeVisible();
+      await expect(delays.locator('.feed-row')).toHaveCount(26);
+      expect(requests['delays-issues']).toEqual(['first', '10', '20']);
+      expect(requests.activity).toEqual(['first']);
+      expect(requests['recently-updated']).toEqual(['first']);
+      for (const index of [1, 2]) expect(await page.locator('.feed-viewport').nth(index).evaluate((element) => element.scrollTop)).toBe(0);
+      await expectNoSidewaysScroll(page);
+    });
+
+    test('another panel pages on its own by touch, and a swipe at the end of a panel carries on to the page', async ({ page }) => {
+      const requests = await openDashboard(page, width, 844);
+      const cdp = await page.context().newCDPSession(page);
+      const updated = page.locator('.feed-viewport').nth(2);
+      await updated.scrollIntoViewIfNeeded();
+      const end = page.locator('.feed-panel').nth(2).locator('.feed-state', { hasText: "That's everything" });
+      for (let turn = 0; turn < 40 && (await end.count()) === 0; turn += 1) await swipeUp(page, cdp, updated);
+      await expect(end).toBeVisible();
+      expect(requests['recently-updated']).toEqual(['first', '10']);
+      expect(requests.activity).toEqual(['first']);
+      expect(requests['delays-issues']).toEqual(['first']);
+      // The list is at its end, so further swipes scroll the page instead of trapping the finger (overscroll chaining).
+      await page.evaluate(() => window.scrollTo(0, window.scrollY - 200));
+      const lifted = await page.evaluate(() => window.scrollY);
+      await swipeUp(page, cdp, updated);
+      await swipeUp(page, cdp, updated);
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(lifted);
+    });
+  });
+}
