@@ -148,14 +148,14 @@ feedRouter.get(
   '/dashboard/feeds/recently-updated',
   asyncRoute(async (req, res) => {
     const cursor = decodeCursor(req.query.cursor, 'recently-updated');
-    const asOf = new Date(asOfOf(cursor));
     // Prisma keeps DateTime columns as UTC timestamps without a zone; parameters are compared as UTC too.
     const utc = (value: Date) => Prisma.sql`(${value.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
     // The newest change to each active project: the project, its sections and section assignments, its links, its
     // milestones and its tasks. A project changed after `as_of` is left out of later pages, so it is never repeated;
-    // it appears at the top when the dashboard is next loaded.
+    // it appears at the top when the dashboard is next loaded. D-02: the first page has no upper bound and fixes `as_of`
+    // as the newest change it saw, because stored change times come from a clock that can run ahead of the API's.
     const after = cursor
-      ? Prisma.sql`AND (MAX(c.at) < ${utc(new Date(cursor.at))} OR (MAX(c.at) = ${utc(new Date(cursor.at))} AND (p.name > ${cursor.name ?? ''} OR (p.name = ${cursor.name ?? ''} AND p.id > ${cursor.id}::uuid))))`
+      ? Prisma.sql`HAVING MAX(c.at) <= ${utc(new Date(cursor.as_of))} AND (MAX(c.at) < ${utc(new Date(cursor.at))} OR (MAX(c.at) = ${utc(new Date(cursor.at))} AND (p.name > ${cursor.name ?? ''} OR (p.name = ${cursor.name ?? ''} AND p.id > ${cursor.id}::uuid))))`
       : Prisma.empty;
     const rows = await prisma.$queryRaw<UpdatedRow[]>`
       SELECT p.id, p.name, p.status::text AS status, MAX(c.at) AS updated_at
@@ -169,10 +169,11 @@ feedRouter.get(
       ) c
       JOIN projects p ON p.id = c.project_id AND p.archived = false
       GROUP BY p.id, p.name, p.status
-      HAVING MAX(c.at) <= ${utc(asOf)} ${after}
+      ${after}
       ORDER BY updated_at DESC, p.name ASC, p.id ASC
       LIMIT ${FEED_PAGE_SIZE + 1}`;
-    const result = page(rows, (row) => ({ feed: 'recently-updated', as_of: asOf.toISOString(), at: row.updated_at.toISOString(), id: row.id, name: row.name }));
+    const asOf = cursor ? cursor.as_of : (rows[0]?.updated_at.toISOString() ?? new Date().toISOString());
+    const result = page(rows, (row) => ({ feed: 'recently-updated', as_of: asOf, at: row.updated_at.toISOString(), id: row.id, name: row.name }));
     // SET-33: each row carries the same VM-002 progress and FR-017 health the project overview shows, from the same call.
     const shown = await prisma.project.findMany({
       where: { id: { in: result.items.map((row) => row.id) } },

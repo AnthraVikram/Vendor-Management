@@ -173,6 +173,26 @@ describe('recently updated projects feed (FR-026, FR-034, SET-33)', () => {
     expect(reloaded.slice(0, 2).map((row) => row.name).sort()).toEqual(['Project 00', 'Project 20']);
   });
 
+  // D-02 (2026-12-07): stored change times come from the clock that writes them, which can run a few milliseconds ahead of
+  // the API's own clock. The first page must not compare them with the API's clock, or a project changed just before
+  // the panel loads is left out. The stored time below is set ahead on purpose so the case is not left to timing.
+  it('lists a project whose stored change time is ahead of the API clock on the first page, and pages from it without repeats (D-02)', async () => {
+    const projects = await Promise.all(Array.from({ length: 12 }, (_, i) => createProject(admin.id, `Project ${String(i).padStart(2, '0')}`)));
+    for (const [i, project] of projects.entries()) await prisma.project.update({ where: { id: project.id }, data: { updatedAt: at(60 + i) } });
+    await prisma.project.update({ where: { id: projects[5].id }, data: { updatedAt: new Date(Date.now() + 5_000) } });
+
+    const first = (await client.get('/api/dashboard/feeds/recently-updated')).body as { items: { name: string }[]; next_cursor: string | null };
+    expect(first.items[0].name).toBe('Project 05');
+    const pages = await allPages<{ id: string }>(client, 'recently-updated', async (pageIndex) => {
+      // A project changed after the first page waits for the next load, as before.
+      if (pageIndex === 1) await prisma.project.update({ where: { id: projects[11].id }, data: { updatedAt: new Date(Date.now() + 10_000) } });
+    });
+    const ids = pages.flat().map((row) => row.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toHaveLength(11);
+    expect(ids).not.toContain(projects[11].id);
+  });
+
   it('carries the same VM-002 progress and FR-017 health as the project overview for every row (SET-33)', async () => {
     const lake = (await client.post('/api/projects').send({ name: 'Lake House', status: 'ACTIVE', expected_completion_date: dayOffset(-1) })).body as { id: string };
     await milestoneWith(client, lake.id, { target: dayOffset(-3), tasks: ['DONE', 'DONE', 'IN_PROGRESS'] });
