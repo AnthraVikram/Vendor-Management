@@ -50,9 +50,9 @@ Every replaced test is named in the pull request with the requirement that super
 - Reduced motion: no fade animation.
 - VM-005 T020 (full manual accessibility review) stays open and is not closed by this module.
 
-### 4.1 Screen-reader checklist for the three dashboard panels (T037; prepared 2026-12-07, NOT yet carried out)
+### 4.1 Screen-reader checklist for the three dashboard panels (T037; prepared 2026-12-07, NOT carried out)
 
-Status: **open**. Nothing below has been checked; tick each line only when a person has done it.
+Status: **T037 closed by Product Owner decision SET-36 (2026-12-07) for project sign-off. The checklist was not carried out**: nothing below has been checked, and no NVDA result is claimed. VM-005 T020 (manual accessibility review) stays open.
 
 **Review session (prepared 2026-12-07)**: from `web/` (path with an upper-case `C:`), run
 `REVIEW_SESSION=1 npx playwright test e2e/vm004-capture.e2e.ts -g "review session" --headed --timeout=0`
@@ -112,4 +112,4 @@ For each panel (Recent delays and coordination issues, Recent activity, Recently
 - **Project list table width (resolved 2026-12-07, SET-35)**: the table needed 1,393 px and overflowed at 1150, 1280 and 768 px. The Product Owner approved the Option A mock-up; it is now built as an 8-column table from 1150 px and cards below (two per row from 701 px, one on phones). Checked in the browser: the table fits at 1440, 1280 and 1150 px, cards at 768, 390 and 375 px, no sideways scroll, all facts kept, filters, sort, count and keyboard opening unchanged. Captures recaptured; the two right-scrolled captures were removed as they no longer apply.
 - **Final results (2026-12-07, after the project list follow-ups)**: lint clean; both typechecks clean; API 762 passing; web 468 passing, 1 skipped; scripts 44; Playwright 183 passing (55 skipped: the opt-in capture and review sessions), including all 54 accessibility checks and the 4 touch checks.
 - **Test-run note**: one full Playwright run hung for more than 10 minutes and was stopped; it left a preview server on port 4173, which later runs reused with an out-of-date build. That server was stopped and every result above comes from fresh builds. The cause of the hang was not found and it did not recur.
-- **Still open**: Product Owner sign-off of the images against the approved mock-ups (T026); the manual screen-reader pass of the panels (section 4); VM-005 T020.
+- **Still open**: Product Owner sign-off of the images against the approved mock-ups (T026); VM-005 T020. T037 closed by decision SET-36 without a manual screen-reader pass (section 4.1).
