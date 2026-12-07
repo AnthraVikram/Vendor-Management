@@ -124,15 +124,16 @@ All API tests run against the guarded embedded test database only. Paths below a
 
 - **T037 (G3, approved 2026-12-07)**: VM-003 adds no screens and changes none, so no mock-ups are needed.
 - **T038**: the unchanged VM-003 screens are covered by the VM-005 sign-off of 2026-12-02 (`specs/005-ui-ux-overhaul/verification.md`: `122809` client advances list, `123103` import tables, `123224` document cards).
-- **Separate review item**: the vendor documents area as shown inside the VM-004 vendor workspace pane is a new composition. It is captured in `visual/` for review only; VM-003 does not redesign it. Sign-off is **not** recorded.
+- **T038 signed off by the Product Owner (2026-12-07)**: the owner approved the T038 screenshot sign-off for VM-003, covering the unchanged screens above and the captures below.
+- **Review item**: the vendor documents area as shown inside the VM-004 vendor workspace pane is a new composition. It was captured in `visual/` for review; VM-003 does not redesign it.
 
 | Capture | Width | File | Owner sign-off |
 |---|---|---|---|
-| Vendor documents in the VM-004 vendor workspace pane | 1440 | `visual/vm004-workspace-vendor-documents-1440.png` | Open |
-| Vendor documents in the VM-004 vendor workspace pane | 1280 | `visual/vm004-workspace-vendor-documents-1280.png` | Open |
-| Vendor documents in the VM-004 vendor workspace pane | 1150 | `visual/vm004-workspace-vendor-documents-1150.png` | Open |
+| Vendor documents in the VM-004 vendor workspace pane | 1440 | `visual/vm004-workspace-vendor-documents-1440.png` | Approved 2026-12-07 (T038) |
+| Vendor documents in the VM-004 vendor workspace pane | 1280 | `visual/vm004-workspace-vendor-documents-1280.png` | Approved 2026-12-07 (T038) |
+| Vendor documents in the VM-004 vendor workspace pane | 1150 | `visual/vm004-workspace-vendor-documents-1150.png` | Approved 2026-12-07 (T038) |
 
-Observation for that review (no change made): at 1150 px the documents column sits between the directory pane and the profile column, so each card's file details wrap onto three lines beside the Download and Archive buttons. Every field and action is still shown.
+Observation recorded with that review (no change made): at 1150 px the documents column sits between the directory pane and the profile column, so each card's file details wrap onto three lines beside the Download and Archive buttons. Every field and action is still shown.
 
 ## 7. Automated checks (T009, 2026-12-07)
 

@@ -54,7 +54,7 @@ None. Existing import, document and advance code is kept.
 **Purpose**: any screen this module adds or changes looks exactly like the screenshots (FR-028).
 
 - [X] T037 Mock-ups of any new or changed screen without a screenshot approved by the Product Owner before it is built (VM-005-FR-042) — not needed: VM-003 adds and changes no screens (owner decision G3, 2026-12-07)
-- [ ] T038 Import tables to `123103`, documents to `123224`, the client advances list to `122809`, with no dead space; side-by-side images in `verification.md` signed off by the Product Owner (FR-028, VM-005-FR-043) — open: unchanged screens covered by the VM-005 sign-off of 2026-12-02; vendor documents in the VM-004 workspace pane captured in `visual/` for the owner's review
+- [X] T038 Import tables to `123103`, documents to `123224`, the client advances list to `122809`, with no dead space; side-by-side images in `verification.md` signed off by the Product Owner (FR-028, VM-005-FR-043) — signed off by the Product Owner 2026-12-07: unchanged screens covered by the VM-005 sign-off of 2026-12-02; vendor documents in the VM-004 workspace pane approved from the captures in `visual/` (verification.md section 6)
 
 ## Dependencies & execution order
 
