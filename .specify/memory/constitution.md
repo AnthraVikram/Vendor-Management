@@ -1,5 +1,12 @@
 <!--
 Sync Impact Report
+- Version change: 2.2.1 → 2.3.0 (MINOR: Principle III gains one narrowly defined exception for BOQ unit rates; the two-decimal rule for money is unchanged; no principle removed or redefined)
+- Approved amendment (Product Owner, 2026-12-21; SET-52 D6, SET-53 (1), wording approved SET-54 (1)):
+  - III. Data Rules: BOQ unit rates are stored to four decimal places; every amount, payment, total and balance stays `DECIMAL(15,2)`; a figure derived from a rate is rounded once, half away from zero, to two places.
+  - Matching update: none needed in docs/prd.md ("Financial amounts use appropriate decimal/money handling" already covers it).
+  - Process: made through its own constitution-only pull request, as Governance requires; it takes effect when that pull request is merged.
+
+Previous amendment
 - Version change: 2.2.0 → 2.2.1 (PATCH: the existing Principle III attribution exception is clarified to cover a second, narrowly defined emergency event; no principle added, removed or redefined)
 - Approved amendment (Product Owner, 2026-12-01; SET-20):
   - III. Data Rules: the system actor `ICON Emergency Recovery` may record exactly two events, an emergency password reset (DEC-27) and an emergency Administrator contact correction (SET-20). All other history keeps staff attribution; history stays append-only; financial-history safeguards are unchanged.
@@ -84,10 +91,20 @@ other event keeps normal staff attribution. History stays append-only.
 Vendors, projects, documents, and financial records are archived with a flag. Those
 records are not hard-deleted.
 
-Money is `DECIMAL(15,2)` in INR. `FLOAT` is forbidden for money. Financial records are
-append-only. A correction is a new reversing entry or an approved superseding entry,
-such as a new revision or a superseding attachment, and the original stays. Archiving
-or deleting a record is never a financial correction.
+Money is `DECIMAL(15,2)` in INR. Every monetary amount, payment amount, total and
+financial balance has exactly two decimal places. `FLOAT` is forbidden for money.
+
+One exception: a BOQ unit rate, the price per unit that a vendor quotes for a BOQ line
+(VM-008), is stored as `DECIMAL(15,4)`, with up to four decimal places. `FLOAT` is
+forbidden for unit rates too. A unit rate is never itself an amount, total or balance,
+and it is never stored in an amount field. A figure derived from a unit rate is
+calculated from the exact stored values and rounded once, to two decimal places, half
+away from zero. It is rounded before it is shown, summed or stored. No other value may
+use more than two decimal places for money.
+
+Financial records are append-only. A correction is a new reversing entry or an approved
+superseding entry, such as a new revision or a superseding attachment, and the original
+stays. Archiving or deleting a record is never a financial correction.
 
 Schema changes happen only through Prisma migrations committed to the repository.
 Foreign keys are enforced in the database. Existing database safeguards are not
@@ -295,4 +312,4 @@ The original adoption date is **Ratified**. Compliance is checked when a spec, p
 or pull request is reviewed. Product scope is read from `docs/prd.md`. Feature work
 follows that backlog through spec, plan, tasks, and converge.
 
-**Version**: 2.2.1 | **Ratified**: 2026-10-23 | **Last Amended**: 2026-12-01
+**Version**: 2.3.0 | **Ratified**: 2026-10-23 | **Last Amended**: 2026-12-21
